@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { BinFile, Me, Param, ParamValue, Printer, Provider } from "./api";
+import { settle } from "./lib/placement";
 
 export type Tab = "plate" | "layout";
 export type ColorMode = "height" | "system" | "custom";
@@ -154,7 +155,7 @@ export const useStore = create<State>((set, get) => ({
   setLayoutPlate: (name, v) => set({ layout: { ...get().layout, plate: override(get().layout.plate, get().schema, name, v) } }),
   editBins: (f) => {
     const { layout, past } = get();
-    const bins = f(layout.bins);
+    const bins = settle(f(layout.bins), new Map(get().bins.map((b) => [b.file, b])));   // stacked bins with nothing under them go down
     if (bins === layout.bins) return;
     set({ layout: { ...layout, bins }, past: [...past.slice(-99), layout.bins], future: [] });
   },

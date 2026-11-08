@@ -148,3 +148,31 @@ export function baseOf(b: Placed, bins: Placed[], lib: Map<string, Size>): numbe
 export function floating(bins: Placed[], lib: Map<string, Size>): string[] {
   return bins.filter((b) => layerOf(b) > 0 && lib.has(b.file) && baseFor(b, lib.get(b.file)!, bins, lib, b.id) === null).map((b) => b.id);
 }
+
+// after a bin below was removed or moved away: a stacked bin with nothing at all under it goes down a layer (and on down
+// until something is under it or it is on the floor), so it stays where it is drawn and can be picked on that layer.
+// Bins only partly carried stay where they are (they are flagged by `floating`).
+export function settle<T extends Placed>(bins: T[], lib: Map<string, Size>): T[] {
+  let out = bins;
+  for (let changed = true; changed; ) {
+    changed = false;
+    const next = out.map((b) => {
+      const info = lib.get(b.file);
+      if (layerOf(b) === 0 || !info) return b;
+      const [w, d] = fp(info, b.rot);
+      const under = out.some((o) => {
+        if (o.id === b.id || layerOf(o) !== layerOf(b) - 1) return false;
+        const oi = lib.get(o.file);
+        if (!oi) return false;
+        const [ow, od] = fp(oi, o.rot);
+        return b.x < o.x + ow - 1e-6 && o.x < b.x + w - 1e-6 && b.y < o.y + od - 1e-6 && o.y < b.y + d - 1e-6;
+      });
+      if (under) return b;
+      changed = true;
+      const z = layerOf(b) - 1;
+      return { ...b, z: z || undefined };
+    });
+    if (changed) out = next;
+  }
+  return out;   // the same array when nothing moved
+}

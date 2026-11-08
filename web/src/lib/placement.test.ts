@@ -157,3 +157,20 @@ describe("stacking", () => {
     expect(floating(bins, lib)).toEqual(["b"]);
   });
 });
+
+import { settle } from "./placement";
+describe("settle", () => {
+  const L = new Map([["a", { w: 2, d: 1, h: 3 }], ["b", { w: 1, d: 1, h: 3 }]]);
+  const p = (id: string, file: string, x: number, y: number, z?: number): Placed => ({ id, file, x, y, rot: 0, z });
+  it("a stacked bin with nothing under it goes down to the floor", () => {
+    expect(settle([p("top", "b", 0, 0, 1)], L)).toEqual([p("top", "b", 0, 0, undefined)]);
+  });
+  it("down two layers when both below are gone, and only one when the next one carries it", () => {
+    expect(settle([p("t", "b", 0, 0, 2)], L)[0].z).toBeUndefined();
+    expect(settle([p("f", "a", 0, 0), p("t", "b", 1, 0, 2)], L)[1].z).toBe(1);
+  });
+  it("a bin partly carried stays, and nothing changing keeps the array", () => {
+    const bins = [p("f", "b", 0, 0), p("t", "a", 0, 0, 1)];
+    expect(settle(bins, L)).toBe(bins);
+  });
+});

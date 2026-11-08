@@ -46,3 +46,13 @@ test("Cmd/Ctrl+A selects the layer being edited only", async ({ page }) => {
   await page.keyboard.press("Control+a");
   expect(await state<string[]>(page, "[s.selected, ...s.also]")).toEqual(["t"]);
 });
+
+test("deleting the bin under a stacked bin brings it down to the floor, where it can be picked and removed", async ({ page }) => {
+  await setBins(page, [bin("a", 1, 1, 3, 0, 0), { ...bin("t", 1, 1, 3, 0, 0, { label: "On top" }), z: 1 }], "a");
+  await page.getByRole("button", { name: "Remove" }).click();
+  expect(await state<unknown>(page, "s.layout.bins.map(b => [b.id, b.z ?? 0])")).toEqual([["t", 0]]);
+  await clickAt(page, await toScreen(page, 0.5, 0.5, plateTop + 21));
+  await expect.poll(() => state<string>(page, "s.selected")).toBe("t");
+  await page.getByRole("button", { name: "Remove" }).click();
+  expect(await state<number>(page, "s.layout.bins.length")).toBe(0);
+});
