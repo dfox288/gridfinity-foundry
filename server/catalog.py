@@ -1,12 +1,14 @@
 """The bin catalog, rendered on demand: every light size (generator/presets/solid_light.json) at every height in HEIGHTS,
 groove and click (the two label holders), hex and solid, plus the dividers and tab dividers for each depth and height. Nothing is shipped
-pre-rendered: a file is made the first time it is asked for (about a second) and kept in CACHE/catalog.
+pre-rendered: a file is made the first time it is asked for (about a second) and kept in CACHE/catalog. Also one lid per
+footprint (flat or stacking) that fits every light bin of that footprint.
 
   catalog()        what exists, compact: {heights, systems: {groove: {kinds, sizes}, ...}, divider_depths}
   path(rel)        the STL for a catalog file name (rendered if needed), or None if rel is not a catalog name
       <system>/print-bin-<system>_<kind>-<w>x<d>x<h>.stl   (groove, click; the old names flex, cullenect still work)
       dividers/print-divider-<d>x<h>.stl
       labels/flex/print-divider-tab-<d>x<h>.stl
+      lids/print-lid-<w>x<d>-<style>.stl                    (flat, stacking; generator/scad/click_lid.scad, friction fit 0.10)
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -28,6 +30,8 @@ CACHE_MAX = int(os.environ.get("CACHE_MAX_MB", "2000")) * 1_000_000
 BIN = re.compile(r"(?P<system>[a-z]+)/print-bin-(?P=system)_(?P<kind>[a-z]+)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 DIVIDER = re.compile(r"dividers/print-divider-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 TAB = re.compile(r"labels/flex/print-divider-tab-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+LID = re.compile(r"lids/print-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<style>flat|stacking)\.stl")
+LID_FIT = 0.10   # the friction fit that held best in the test prints
 
 _locks, _locks_lock = {}, threading.Lock()
 
@@ -55,7 +59,8 @@ def sizes(system):
 def catalog():
     return {"heights": HEIGHTS,
             "systems": {s: {"kinds": k, "sizes": [[w, d] for w, d in sizes(s)]} for s, k in SYSTEMS.items()},
-            "divider_depths": sorted({d for _, d in PRESETS})}
+            "divider_depths": sorted({d for _, d in PRESETS}),
+            "lid_sizes": [[w, d] for w, d in sorted(PRESETS)]}
 
 
 def _lock(key):
@@ -97,7 +102,7 @@ def rendered(rel, root):
     """True if a catalog name is already in the cache under root, False if it would have to be rendered, None if rel is
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
-    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel)):
+    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel)):
         return None
     return (root / rel).exists()
 
@@ -121,6 +126,13 @@ def path(rel, root, openscad):
         def make(out):
             _render(openscad, [*(["-D", "tab=true"] if tab else []), "-D", 'part="divider"', "-D", f"cells_y={d:g}",
                                "-D", f"height={h}", "scad/rib_bin.scad"], out, GEN)
+    elif (m := LID.fullmatch(rel)):
+        w, d, style = float(m["w"]), float(m["d"]), m["style"]
+        if (w, d) not in PRESETS:
+            return None
+        def make(out):
+            _render(openscad, ["-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}", "-D", 'bin_type="universal"', "-D", f"FIT={LID_FIT}",
+                               "-D", f'style="{style}"', "-D", 'grip="hole"', "scad/click_lid.scad"], out, GEN)
     else:
         return None
     out = root / rel

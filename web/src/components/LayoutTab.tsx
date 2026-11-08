@@ -590,6 +590,13 @@ export function LayoutTab() {
     setParts(addPart(parts, lab.file));
     toast(t("Flex label {w} added", { w: selInfo.w }));
   };
+  const addLid = () => {
+    if (!selInfo) return;
+    const lid = partLib.find((p) => p.category === "Lid" && p.style === "flat" && p.w === selInfo.w && p.d === selInfo.d);
+    if (!lid) return toast(t("No lid for this size"));
+    setParts(addPart(parts, lid.file));
+    toast(t("Lid {w}×{d} added (flat; stacking in Parts)", { w: selInfo.w, d: selInfo.d }));
+  };
   const used = layout.bins.filter((b) => layerOf(b) === 0).reduce((a, b) => {
     const i = lib.get(b.file);
     return a + (i ? i.w * i.d : 0);
@@ -742,7 +749,7 @@ export function LayoutTab() {
           <Inventory onPlace={placeInventory} onNewDrawer={inventoryDrawer} />
         </div>
         <div className="card">
-          <h3>{t("Dividers & labels")}</h3>
+          <h3>{t("Lids, dividers & labels")}</h3>
           <PartsLibrary parts={partLib} onAdd={(f) => setParts(addPart(parts, f))} />
         </div>
       </aside>
@@ -986,6 +993,7 @@ export function LayoutTab() {
                 [t("Zoom to it"), "F", () => frameBin(sel), false],
                 [t("+ Dividers"), "", addDividers, multi],
                 [t("+ Label"), "", addLabel, multi],
+                [t("+ Lid"), "", addLid, multi],
                 [multi ? t("Remove {n}", { n: group.length }) : t("Remove"), "Del", removeGroup, false],
               ] as [string, string, () => void, boolean][]
             ).map(([label, key, run, off]) => (
@@ -1075,6 +1083,7 @@ export function LayoutTab() {
               <button className="ghost small" disabled={!sel || multi} onClick={copy}>{t("Copy (⌘D)")}</button>
               <button className="ghost small" disabled={!sel || multi} onClick={addDividers}>{t("+ Dividers")}</button>
               <button className="ghost small" disabled={!sel || multi} onClick={addLabel}>{t("+ Label")}</button>
+              <button className="ghost small" disabled={!sel || multi} onClick={addLid}>{t("+ Lid")}</button>
               <button className="ghost small danger" disabled={!sel} onClick={removeGroup}>{multi ? t("Remove {n}", { n: group.length }) : t("Remove")}</button>
             </div>
           </div>
@@ -1119,7 +1128,7 @@ export function LayoutTab() {
                 </b>
               </div>
             ))}
-            {allParts.length > 0 && <div className="bom-sep">{t("Dividers & labels")}</div>}
+            {allParts.length > 0 && <div className="bom-sep">{t("Lids, dividers & labels")}</div>}
             {scope === "drawer" ? (
               <PartRows lines={parts} lib={lib} onChange={setParts} />
             ) : (

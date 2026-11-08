@@ -27,6 +27,7 @@ export interface BinFile {
   h: number;
   fit?: number;
   side?: string;
+  style?: string;      // lids: "flat" or "stacking"
   name?: string;
   creator?: string;    // uploaded bins
   owner?: string;      // uploaded bins: the uploader's display name (sign-in on)
@@ -47,6 +48,7 @@ export interface Catalog {
   heights: number[];
   systems: Record<string, { kinds: string[]; sizes: [number, number][] }>;
   divider_depths: number[];
+  lid_sizes?: [number, number][];   // one lid per footprint, fits every light bin of it
 }
 
 export interface PresetInfo {
@@ -112,6 +114,9 @@ export const api = {
         out.push({ file: `dividers/print-divider-${d}x${h}.stl`, type: "divider", category: "Divider", w: 0, d, h, bytes: 0 });
         out.push({ file: `labels/flex/print-divider-tab-${d}x${h}.stl`, type: "part", category: "Tab divider", w: 0, d, h, bytes: 0 });
       }
+    for (const [w, d] of cat.lid_sizes ?? [])
+      for (const style of ["flat", "stacking"])
+        out.push({ file: `lids/print-lid-${w}x${d}-${style}.stl`, type: "part", category: "Lid", style, w, d, h: 0, bytes: 0 });
     return [...out, ...list];
   },
   catalog: () => fetch("/api/catalog").then((r) => json<Catalog>(r)),

@@ -8,12 +8,13 @@ import { useStore } from "../store";
 import type { PartLine } from "../store";
 
 export const PART_DEFAULT: [string, string] = ["PLA Basic · Jade White", "#FFFFFF"];
-const CATEGORIES = ["Divider", "Tab divider", "Flex label", "Corner label", "Lip plug (v1 bins)", "Glue label (v1 bins)"];
+const CATEGORIES = ["Lid", "Divider", "Tab divider", "Flex label", "Corner label", "Lip plug (v1 bins)", "Glue label (v1 bins)"];
 
 export function partName(p: BinFile | undefined, file = "") {
   if (!p) return file.split("/").pop() ?? file;
   const t = (en: string) => translate(useStore.getState().lang, en);
   switch (p.category) {
+    case "Lid": return `${t("Lid")} ${p.w}×${p.d} ${t(p.style ?? "")}`;
     case "Divider": return `${t("Divider")} ${p.d}×${p.h}U`;
     case "Tab divider": return `${t("Tab divider")} ${p.d}×${p.h}U`;
     case "Flex label": return `${t("Flex label")} ${p.w} · fit ${p.fit}`;
@@ -51,6 +52,7 @@ export function PartsLibrary({ parts, onAdd }: { parts: BinFile[]; onAdd: (file:
         ))}
       </div>
       {cat.includes("v1") && <p className="hint">{t("For the old light bins without ribs or groove.")}</p>}
+      {cat === "Lid" && <p className="hint">{t("Fits every light bin of that size. Lift it at the finger hole in the front right corner.")}</p>}
       {cat === "Tab divider" && <p className="hint">{t("With a corner label in bins 3+ cells wide.")}</p>}
     </div>
   );
