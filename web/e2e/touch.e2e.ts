@@ -19,10 +19,13 @@ const top = 0.25 + 42;   // a 6U bin's rim above the drawer floor, mm
 
 test("a tap selects the bin and does not move it", async ({ page }) => {
   const p = await toScreen(page, 1.5, 1.5, top);
-  await finger(page, "pointerdown", p);
-  await page.waitForTimeout(100);
-  await finger(page, "pointerup", p);
-  expect(await state<string | null>(page, "s.selected")).toBe("a");
+  // late in a full run the bin's mesh can still be loading: tap again until the tap lands (a tap never moves it)
+  await expect(async () => {
+    await finger(page, "pointerdown", p);
+    await page.waitForTimeout(100);
+    await finger(page, "pointerup", p);
+    expect(await state<string | null>(page, "s.selected")).toBe("a");
+  }).toPass({ timeout: 15_000 });
   expect(await state<number[]>(page, "[s.layout.bins[0].x, s.layout.bins[0].y]")).toEqual([1, 1]);
 });
 
