@@ -342,12 +342,11 @@ def build_bambu(req):
     fil = [(name.split(" · ")[0], color) for name, (slot, color) in sorted(slots.items(), key=lambda kv: kv[1][0])]
     tpl = bbl_profiles.template_for(printer)
     split = bool(req.get("split"))
-    if split and not tpl:
-        config = None   # no template: plain single-plate files that open with the slicer's own presets
-    elif tpl:
+    if tpl:
         config = lambda fils: bbl_profiles.template_config(tpl, fils)   # noqa: E731
-    elif printer in known:
-        config = lambda fils: bbl_profiles.project_config(printer, fils)   # noqa: E731 (untested in Bambu Studio)
+    elif printer in known and (base := bbl_profiles.base_template()):
+        tpl = base   # the saved template's structure, this printer's values
+        config = lambda fils: bbl_profiles.adapted_config(base, printer, fils)   # noqa: E731
     else:
         config = None
     app = f"BambuStudio-{tpl['version']}" if tpl and tpl.get("version") else None

@@ -175,3 +175,44 @@ def template_config(tpl, filaments):
     cfg["filament_self_index"] = [str(i + 1) for i in range(n) for _ in range(chunk)]
     cfg["filament_colour"] = [c.upper() for _, c in filaments]
     return cfg
+
+
+# --- other printers: the template's structure with this printer's values ------------------------------------------
+# A config built from the profile files alone is refused by Bambu Studio ("Invalid configuration file"), so a printer
+# without its own template gets one of the saved templates (BASE) and, over it, the printer's, its default process' and
+# the filaments' values from the profile files, for every key the template has, where the value has the same shape
+# (scalar, or a list of the same length); everything else (bookkeeping, per-filament lists of other lengths) stays as
+# the template has it.
+BASE = "Bambu Lab P1S 0.6 nozzle"
+
+
+def base_template():
+    tpl = template_for(BASE)
+    if tpl is None:
+        found = sorted(TEMPLATES.glob("*.json"))
+        tpl = json.loads(found[0].read_text()) if found else None
+    return tpl
+
+
+def adapted_config(tpl, machine, filaments):
+    cfg = template_config(tpl, filaments)
+    gen = project_config(machine, filaments)
+    for k, v in gen.items():
+        if k not in cfg or k in ("version", "from", "name", "filament_self_index", "flush_volumes_matrix", "filament_colour"):
+            continue
+        old = cfg[k]
+        if isinstance(old, list) != isinstance(v, list) or (isinstance(v, list) and len(v) != len(old)):
+            continue
+        cfg[k] = v
+    nozzle = gen.get("nozzle_diameter") or cfg.get("nozzle_diameter")
+    if nozzle and len(nozzle) == len(cfg.get("extruder_nozzle_diameter", [])):
+        cfg["extruder_nozzle_diameter"] = list(nozzle)
+    if "filament_diameter_map" in cfg and nozzle:   # one entry per filament: the nozzle it prints with
+        cfg["filament_diameter_map"] = [nozzle[0]] * len(cfg["filament_diameter_map"])
+    try:
+        compat = resolve("process", gen["print_settings_id"]).get("compatible_printers")
+    except KeyError:
+        compat = None
+    if compat and "print_compatible_printers" in cfg:
+        cfg["print_compatible_printers"] = compat
+    return cfg
