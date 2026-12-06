@@ -6,7 +6,9 @@ keeps presets, builds print zips, and serves the web app.
   GET  /api/legal                      which legal pages there are: ["imprint", "privacy"] (files in LEGAL_DIR)
   GET  /api/legal/<page>?lang=de|en    one as Markdown (LEGAL_DIR/<page>.<lang>.md, else the other language)
   GET  /api/catalog                    the bins, dividers and tab dividers that can be had (server/catalog.py), compact
-  GET  /api/bins                       the labels and the uploaded bins (system "community")
+  GET  /api/bins                       the labels, the battery and coin cell bins (system "batteries", ready-made in CELLS_DIR,
+                                       listed in its cells.json, each with the hood its cells need) and the uploaded bins
+                                       (system "community")
   GET  /api/volume?f=<file>&f=...      volume and height of library files: {file: [mm3, mm]} (filament estimate, drawer height; at most 60 files and 4
                                        new renders per request, the others left out: ask again for them)
   POST /api/uploads    STL bytes        upload a bin (headers X-Name, X-Creator, X-Filename, URL-encoded) -> its entry
@@ -14,7 +16,7 @@ keeps presets, builds print zips, and serves the web app.
   GET  /api/me                         {auth, user, id, name, admin, admins}: whether sign-in is on, and who is calling
                                        (behind oauth2-proxy: a plain 401 when signed out)
   GET  /api/auth                       {auth, providers: [{id, start, signout}]}: the sign-in buttons (public)
-  GET  /files/bins/<path>              one bin or part STL ("labels/..." for the labels); catalog files are rendered on the
+  GET  /files/bins/<path>              one bin or part STL ("labels/..." for the labels, "cells/..." for the cell bins); catalog files are rendered on the
                                        first request and cached (BINS_DIR may hold some of them ready-made)
   GET  /api/presets/<kind>             presets of a kind (plate, layout): [{name, updated}]
   GET|PUT|DELETE /api/presets/<kind>/<name>   (PUT over someone else's preset and DELETE: its owner or an admin)
@@ -53,6 +55,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 GRIDFLOCK = Path(os.environ.get("GRIDFLOCK_DIR", "/opt/gridflock")).resolve()
 BINS = Path(os.environ.get("BINS_DIR", "/bins")).resolve()
 LABELS = Path(os.environ.get("LABELS_DIR", "/labels")).resolve()   # gridfinity-bins/out/labels-wip: labels and tab dividers
+CELLS = Path(os.environ.get("CELLS_DIR", "/app/library/cells")).resolve()   # battery and coin cell bins (cells.json)
 DATA = Path(os.environ.get("DATA_DIR", "/data")).resolve()
 WEB = Path(os.environ.get("WEB_DIR", "/app/web")).resolve()
 CACHE = Path(os.environ.get("CACHE_DIR", str(DATA / "cache"))).resolve()
@@ -214,14 +217,30 @@ def render_label(w, fit, text):
     return out, text
 
 
+def cell_bins():
+    """the battery and coin cell bins of CELLS/cells.json: {file, type, system "batteries", kind, name, w, d, h, lid, bytes};
+    lid is the hood lid they come with (flat, hood = its clearance in mm)"""
+    try:
+        listed = json.loads((CELLS / "cells.json").read_text())["bins"]
+    except (OSError, ValueError, KeyError):
+        return []
+    out = []
+    for b in listed:
+        f = CELLS / b["file"]
+        if f.is_file():
+            out.append({"file": f"cells/{b['file']}", "type": "bin", "system": "batteries", "kind": b["kind"], "name": b["name"],
+                        "w": b["w"], "d": b["d"], "h": b["h"], "lid": {"style": "flat", "hood": b["hood"]}, "bytes": f.stat().st_size})
+    return out
+
+
 def bins():
-    """the labels and the uploads; the bins and dividers are in the catalog (/api/catalog)"""
+    """the labels, the cell bins and the uploads; the bins and dividers are in the catalog (/api/catalog)"""
     out = []
     if LABELS.is_dir():
         for f in sorted(LABELS.rglob("*.stl")):
             if not f.name.startswith("print-divider-tab-"):   # catalog
                 out.append(part_entry("labels/" + f.relative_to(LABELS).as_posix(), f))
-    return out + [public_owner(e) for e in uploads.entries(UPLOADS)]
+    return out + cell_bins() + [public_owner(e) for e in uploads.entries(UPLOADS)]
 
 
 def safe_name(name):
@@ -258,13 +277,14 @@ LABEL_FIT = {"flex": "0.2", "v1": "0.6"}   # generator/gen_labels.py FLEX_FIT, P
 
 
 def bin_file(rel):
-    """a library file: "labels/..." under LABELS, "uploads/..." under UPLOADS, everything else under BINS"""
+    """a library file: "labels/..." under LABELS, "uploads/..." under UPLOADS, "cells/..." under CELLS, everything else under BINS"""
     root, rest = ((LABELS, rel[len("labels/"):]) if rel.startswith("labels/")
-                  else (UPLOADS, rel[len("uploads/"):]) if rel.startswith("uploads/") else (BINS, rel))
+                  else (UPLOADS, rel[len("uploads/"):]) if rel.startswith("uploads/")
+                  else (CELLS, rel[len("cells/"):]) if rel.startswith("cells/") else (BINS, rel))
     f = (root / rest).resolve()
     if root in f.parents and f.is_file():
         return f
-    if root is not UPLOADS and (f := catalog.path(rel, CACHE / "catalog", openscad)):
+    if root not in (UPLOADS, CELLS) and (f := catalog.path(rel, CACHE / "catalog", openscad)):
         return f
     # layouts saved before the label fits were settled name a fit that is no longer shipped: use the current one
     if (m := OLD_FIT.fullmatch(rel)) and (f := LABELS / m["dir"] / f"{m['stem']}_fit{LABEL_FIT[m['dir']]}.stl").is_file():
@@ -433,7 +453,7 @@ class Handler(SimpleHTTPRequestHandler):
                 out, renders = {}, 0
                 for rel in parse_qs(urlparse(self.path).query).get("f", [])[:60]:
                     # at most VOLUME_RENDERS bins not rendered yet per request: the page asks again for the rest
-                    on_disk = (BINS / rel).is_file() or rel.startswith(("labels/", "uploads/"))
+                    on_disk = (BINS / rel).is_file() or rel.startswith(("labels/", "uploads/", "cells/"))
                     if not on_disk and catalog.rendered(rel, CACHE / "catalog") is False:
                         if renders >= VOLUME_RENDERS:
                             continue

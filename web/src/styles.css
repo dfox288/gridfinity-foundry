@@ -266,6 +266,12 @@ a.signin { padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 99
 .swatches button { box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35); }
 .filament-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .filament-row select, .filament-row .combo { width: auto; padding: 4px 6px; font-size: 12px; }
+.lid-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.lid-label { font-size: 12px; color: var(--muted); }
+.lid-row select, .lid-row .combo { width: auto; padding: 4px 6px; font-size: 12px; }
+.lid-row .hood-h { width: 64px; padding: 4px 6px; font-size: 12px; }
+.lid-row .seg { flex-wrap: nowrap; }
+.lid-row .seg button { text-transform: none; }
 .filament-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swatches button { aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; padding: 0; }
 .swatches button.on { border-color: var(--text); }

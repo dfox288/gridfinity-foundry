@@ -1,6 +1,7 @@
 // The server's API (server/app.py)
 import { translate } from "./lib/i18n";
 import { useStore } from "./store";
+import type { Lid } from "./lib/lids";
 
 export type ParamValue = number | boolean | string | number[];
 
@@ -28,6 +29,7 @@ export interface BinFile {
   fit?: number;
   side?: string;
   style?: string;      // lids: "flat" or "stacking"
+  lid?: Lid;           // the lid a bin comes with (the cell bins: their hood), put on it when placed
   name?: string;
   creator?: string;    // uploaded bins
   owner?: string;      // uploaded bins: the uploader's display name (sign-in on)
@@ -49,6 +51,7 @@ export interface Catalog {
   systems: Record<string, { kinds: string[]; sizes: [number, number][] }>;
   divider_depths: number[];
   lid_sizes?: [number, number][];   // one lid per footprint, fits every light bin of it
+  hood?: { min: number; max: number };   // hood lids: any clearance over the lip in this range, mm
 }
 
 export interface PresetInfo {

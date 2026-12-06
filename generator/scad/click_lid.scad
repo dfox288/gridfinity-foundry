@@ -34,6 +34,19 @@ PLATE = style == "flat" ? 1.6 : 1.2;   // lid plate (flat: 1.6, so 0.5 stays ove
 RING_IN = 3.6;         // ring inner face (u)
 PRY_H = 0.6;           // pry notch height at the edge
 grip = "hole";         // "hole": a fingertip hole in the front right corner (lift it without a fingernail); "notch": the pry notch only
+// Hood lid: the same seat as the universal lid (ring_all, FIT 0.10, lead-in), with a hood over whatever sticks out of the
+// bin (battery cells, coin cells). hood_h = inner clearance from the lip top (z 0) to the hood's ceiling, in mm; hood_u > 0
+// sets it in Gridfinity units (hood_h = 7 * hood_u). The outer face is the bin's outline (it never reaches over a
+// neighbour), wall HOOD_W above a 45 deg step from the ring's inner face (RING_IN), so anything inside the bin must stay
+// RING_IN (3.6) in from the bin's outer face up to the lip top + 1.6. style "flat": a HOOD_ROOF roof, printed upside down
+// (roof on the bed); "stacking": the lid's grid on the roof (a bin stands on the hood), printed on the ring like the
+// stacking lid (the grid's ridges are knife edges, they cannot go on the bed), roof bridging. No fingertip hole (grab the
+// hood); the pry notch stays. Use bin_type="universal".
+//   openscad --backend Manifold -D cells_x=2 -D cells_y=1 -D 'bin_type="universal"' -D hood_h=12 -D 'style="flat"' -o hood.stl click_lid.scad
+hood_h = 0;            // 0: a plain lid (the rest of this file); > 0: a hood lid
+hood_u = 0;            // > 0: hood_h = 7 * hood_u
+HOOD_W = 2.0;          // hood wall (>= 1.6 for the 0.6 nozzle)
+HOOD_ROOF = 1.6;       // flat hood roof
 HOLE_IN = 4.8;         // hole edge from the outer edge (the ring's inner face is at 3.6; the 0.6 chamfer stays clear of it)
 $fn = 48;
 
@@ -137,9 +150,43 @@ module top() {
   }
 }
 
+HOOD = hood_u > 0 ? 7 * hood_u : hood_h;              // inner clearance over the lip top
+HOOD_STEP = RING_IN - HOOD_W;                            // 45 deg from the ring's inner face to the hood wall
+HH = HOOD + (style == "stacking" ? PLATE + GRID : HOOD_ROOF);   // hood top over the lip top
+module hood() {
+  assert(HOOD >= HOOD_STEP + 0.4, str("hood_h must be at least ", HOOD_STEP + 0.4));
+  difference() {
+    hull() {   // outer edges chamfered as the lid: 0.3 at the bottom, 0.5 at the top
+      translate([0, 0, 0.3]) linear_extrude(HH - 0.8) outline();
+      linear_extrude(0.01) offset(delta = -0.3) outline();
+      translate([0, 0, HH - 0.01]) linear_extrude(0.01) offset(delta = -0.5) outline();
+    }
+    translate([0, 0, -1]) linear_extrude(1.01) at(RING_IN);
+    hull() {
+      translate([0, 0, -0.01]) linear_extrude(0.01) at(RING_IN);
+      translate([0, 0, HOOD_STEP]) linear_extrude(0.01) at(HOOD_W);
+    }
+    translate([0, 0, HOOD_STEP]) linear_extrude(HOOD - HOOD_STEP) at(HOOD_W);
+    if (style == "stacking") for (i = [0 : cells_x - 1], j = [0 : cells_y - 1])
+      translate([-21 * cells_x + 21 + 42 * i, -21 * cells_y + 21 + 42 * j, HH]) pocket();
+    hull() for (s = [-1, 1]) translate([s * 7, -D / 2, 0]) {   // pry notch, as the lid's
+      translate([0, 0, -0.01]) cylinder(r = 1.0 + PRY_H, h = 0.01);
+      translate([0, 0, PRY_H]) cylinder(r = 1.0, h = 0.01);
+    }
+  }
+}
 module lid() { union() { top(); ring_all(); } }
-if (orient == "seated") lid();
-if (orient == "print") {
-  if (style == "flat") rotate([180, 0, 0]) translate([0, 0, -H]) lid();   // top face down
-  else translate([0, 0, -BOTTOM]) lid();   // on the ring, plate bridging
+module hood_lid() { union() { hood(); ring_all(); } }
+if (hood_h > 0 || hood_u > 0) {
+  if (orient == "seated") hood_lid();
+  if (orient == "print") {
+    if (style == "flat") rotate([180, 0, 0]) translate([0, 0, -HH]) hood_lid();   // roof down
+    else translate([0, 0, -BOTTOM]) hood_lid();   // on the ring, roof bridging
+  }
+} else {
+  if (orient == "seated") lid();
+  if (orient == "print") {
+    if (style == "flat") rotate([180, 0, 0]) translate([0, 0, -H]) lid();   // top face down
+    else translate([0, 0, -BOTTOM]) lid();   // on the ring, plate bridging
+  }
 }

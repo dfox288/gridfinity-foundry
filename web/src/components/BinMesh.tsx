@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { geometry, parseStl } from "../lib/stl";
+import { lidFlipped, lidZ, type Lid } from "../lib/lids";
 
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 
@@ -32,9 +33,35 @@ export function useBinGeometry(file: string | null) {
   return geo;
 }
 
-// A bin standing on the plate. `at` is its centre on the plate top; it drops in when it first appears.
-export function BinMesh({ file, at, rot, color, selected, hovered, faded, ghost, valid = true, onPointerDown, onClick, onDoubleClick, onPointerOver, onPointerOut, onContextMenu }: {
+// A lid seated on its bin (inside the bin's group, so it moves and turns with it): the file is in print orientation, a
+// flat lid turned over; its ring goes LID_BOTTOM under the bin's top
+function LidMesh({ file, lid, binTop, color, faded, emissive, emissiveIntensity }: {
   file: string;
+  lid: Lid;
+  binTop: number;
+  color: string;
+  faded?: boolean;
+  emissive: string;
+  emissiveIntensity: number;
+}) {
+  const geo = useBinGeometry(file);
+  const c = useMemo(() => "#" + new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.15).getHexString(), [color]);
+  if (!geo?.boundingBox) return null;
+  const flip = lidFlipped(lid);
+  return (
+    <mesh geometry={geo} position={[0, 0, lidZ(binTop, lid, geo.boundingBox.min.z, geo.boundingBox.max.z)]} rotation={[flip ? Math.PI : 0, 0, 0]}
+      castShadow={!faded} receiveShadow raycast={faded ? () => null : undefined} userData={{ lid: file }}>
+      <meshStandardMaterial color={c} roughness={0.5} metalness={0.04} transparent={faded} opacity={faded ? 0.16 : 1} depthWrite={!faded}
+        emissive={emissive} emissiveIntensity={emissiveIntensity} />
+    </mesh>
+  );
+}
+
+// A bin standing on the plate. `at` is its centre on the plate top; it drops in when it first appears. `lid`: the lid on
+// it, drawn seated
+export function BinMesh({ file, at, rot, color, lid, selected, hovered, faded, ghost, valid = true, onPointerDown, onClick, onDoubleClick, onPointerOver, onPointerOut, onContextMenu }: {
+  file: string;
+  lid?: { file: string; lid: Lid };
   at: THREE.Vector3;
   rot: 0 | 1;
   color: string;
@@ -75,6 +102,10 @@ export function BinMesh({ file, at, rot, color, selected, hovered, faded, ghost,
           />
         </mesh>
       ) : null}
+      {geo?.boundingBox && lid && !ghost && (
+        <LidMesh file={lid.file} lid={lid.lid} binTop={geo.boundingBox.max.z} color={c} faded={faded}
+          emissive={selected || hovered ? "#ffffff" : c} emissiveIntensity={selected ? 0.18 : hovered ? 0.09 : 0} />
+      )}
     </group>
   );
 }

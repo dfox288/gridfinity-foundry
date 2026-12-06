@@ -272,6 +272,23 @@ const DE: Record<string, string> = {
   right: "rechts",
   "For the old light bins without ribs or groove.": "Für die alten leichten Boxen ohne Rippen und Nut.",
   "With a corner label in bins 3+ cells wide.": "Zusammen mit einem Eck-Etikett in Boxen ab 3 Zellen Breite.",
+  // lids on bins, hood lids, battery and coin cell bins
+  batteries: "Batterien",
+  "Batteries and coin cells stand in pockets in a solid 3U bin and stick out to grab. Each comes with a hood lid over them; change the lid in the bin card.":
+    "Batterien und Knopfzellen stehen in Mulden in einer massiven 3U-Box und ragen zum Greifen heraus. Jede kommt mit einem Haubendeckel darüber; den Deckel in der Box-Karte ändern.",
+  "No lid": "Kein Deckel",
+  "Flat lid": "Flacher Deckel",
+  "Stacking lid": "Stapelbarer Deckel",
+  "Hood lid, flat top": "Haubendeckel, flach",
+  "Hood lid, stacking top": "Haubendeckel, stapelbar",
+  "Hood height over the bin's rim": "Haubenhöhe über dem Boxrand",
+  "Room under the hood over the bin's rim ({min} to {max} mm)": "Platz unter der Haube über dem Boxrand ({min} bis {max} mm)",
+  "Gridfinity units of 7 mm": "Gridfinity-Einheiten zu 7 mm",
+  "Hood lid {w}×{d} · {h} mm": "Haubendeckel {w}×{d} · {h} mm",
+  "on the bins": "auf den Boxen",
+  "Show the lids on the bins": "Deckel auf den Boxen zeigen",
+  "Flat lid put on; change it in the bin card": "Flacher Deckel aufgesetzt; in der Box-Karte ändern",
+  "It has a lid already: change it in the bin card": "Hat schon einen Deckel: in der Box-Karte ändern",
   // bin kinds
   hex: "Waben",
   solid: "geschlossen",

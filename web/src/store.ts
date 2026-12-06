@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { BinFile, Me, Param, ParamValue, Printer, Provider } from "./api";
 import { settle } from "./lib/placement";
+import type { Lid } from "./lib/lids";
 
 export type Tab = "plate" | "layout";
 export type ColorMode = "height" | "system" | "custom";
@@ -15,6 +16,7 @@ export interface Placed {
   filament?: string;  // its Bambu colour, e.g. "PLA Basic · Jade White"
   label?: string;     // what goes in it ("M3 screws"), shown on the bin
   z?: number;         // the layer: 0 (or missing) on the baseplate, 1 standing on bins of layer 0, …
+  lid?: Lid;          // the lid on it (drawn seated, printed with it)
 }
 
 export interface Layout {

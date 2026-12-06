@@ -22,13 +22,14 @@ export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; 
   const all = bins.filter((b) => b.type === "bin");
   const systems = [...new Set([...all.map((b) => b.system!), "community"])];
   const community = system === "community";
+  const fixed = community || system === "batteries";   // ready-made bins: listed by name, no kind or height to pick
   const [creator, setCreator] = useState(creatorName());
   const [over, setOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const widths = [...new Set(all.map((b) => b.w))].sort((a, b) => a - b);
   const depths = [...new Set(all.map((b) => b.d))].sort((a, b) => a - b);
   const list = all
-    .filter((b) => b.system === system && (community || (b.kind === kind && b.h === h)))
+    .filter((b) => b.system === system && (fixed || (b.kind === kind && b.h === h)))
     // a size filter matches either way round (a bin can be turned)
     .filter((b) => (fw === null || b.w === fw || b.d === fw) && (fd === null || b.d === fd || b.w === fd) && (fw === null || fd === null || (b.w === fw && b.d === fd) || (b.w === fd && b.d === fw)))
     .sort((a, b) => a.w * a.d - b.w * b.d || a.w - b.w);
@@ -40,7 +41,7 @@ export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; 
             <button key={s} className={s === system ? "on" : ""} onClick={() => setSystem(s)}>{t(s)}</button>
           ))}
         </div>
-        {!community && (
+        {!fixed && (
           <>
             <div className="seg small">
               {["hex", "solid"].map((k) => (
@@ -120,10 +121,10 @@ export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; 
               title={b.name ? `${b.name}${b.creator ? " · " + b.creator : ""} · ${b.w}×${b.d}×${b.h}U${b.warning ? "\n⚠ " + b.warning : ""}` : b.file}
             >
               <svg viewBox="-17 -17 34 34" width="34" height="34">
-                <rect x={(-b.w * s) / 2} y={(-b.d * s) / 2} width={b.w * s} height={b.d * s} rx={2} style={{ fill: community ? SYSTEM_COLORS.community[0] : HEIGHT_COLORS[b.h]?.[0] }} />
+                <rect x={(-b.w * s) / 2} y={(-b.d * s) / 2} width={b.w * s} height={b.d * s} rx={2} style={{ fill: fixed ? SYSTEM_COLORS[system]?.[0] : HEIGHT_COLORS[b.h]?.[0] }} />
               </svg>
-              <span>{b.w}×{b.d}{community ? `×${b.h}` : ""}{b.warning ? " ⚠" : ""}</span>
-              {community && <small className="lib-name">{b.name}</small>}
+              <span>{b.w}×{b.d}{fixed ? `×${b.h}` : ""}{b.warning ? " ⚠" : ""}</span>
+              {fixed && <small className="lib-name">{b.name}</small>}
               {community && canChange(b.owner_id) && (
                 <span
                   className="lib-del"
@@ -143,12 +144,13 @@ export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; 
         })}
         {list.length === 0 && <div className="empty">{t(community ? "No uploaded bins yet" : "No bins for this filter")}</div>}
       </div>
-      {!community && maxU !== undefined && (
+      {system === "batteries" && <p className="hint">{t("Batteries and coin cells stand in pockets in a solid 3U bin and stick out to grab. Each comes with a hood lid over them; change the lid in the bin card.")}</p>}
+      {!fixed && maxU !== undefined && (
         <p className={`hint ${h > maxU ? "bad" : ""}`}>
           {maxU < 1 ? t("No bin fits under the drawer height") : h > maxU ? t("{h}U is too tall for this drawer: up to {max}U fit", { h, max: maxU }) : t("Up to {max}U fit this drawer", { max: maxU })}
         </p>
       )}
-      {!community && (
+      {!fixed && (
         <div className="fill-row">
           <button className="ghost small" disabled={!list.length} onClick={() => onFill(list, fillMax.split("x").map(Number) as [number, number])} title={t("Fills every free spot with the biggest of these bins that fits; one undo takes it back")}>
             {t("Fill gaps")}

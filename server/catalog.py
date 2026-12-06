@@ -1,7 +1,8 @@
 """The bin catalog, rendered on demand: every light size (generator/presets/solid_light.json) at every height in HEIGHTS,
 groove and click (the two label holders), hex and solid, plus the dividers and tab dividers for each depth and height. Nothing is shipped
 pre-rendered: a file is made the first time it is asked for (about a second) and kept in CACHE/catalog. Also one lid per
-footprint (flat or stacking) that fits every light bin of that footprint.
+footprint (flat or stacking) that fits every light bin of that footprint, and hood lids: the same seat with a hood of any
+height over the lip, for what sticks out of a bin (the battery and coin cell bins).
 
   catalog()        what exists, compact: {heights, systems: {groove: {kinds, sizes}, ...}, divider_depths}
   path(rel)        the STL for a catalog file name (rendered if needed), or None if rel is not a catalog name
@@ -9,6 +10,8 @@ footprint (flat or stacking) that fits every light bin of that footprint.
       dividers/print-divider-<d>x<h>.stl
       labels/flex/print-divider-tab-<d>x<h>.stl
       lids/print-lid-<w>x<d>-<style>.stl                    (flat, stacking; generator/scad/click_lid.scad, friction fit 0.10)
+      lids/hood/print-hood-lid-<w>x<d>-<h>mm-<style>.stl    (the same with hood_h = h: the clearance over the bin's lip top
+                                                             in mm, HOOD_MIN to HOOD_MAX, 0.1 steps, written as %g)
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -31,7 +34,9 @@ BIN = re.compile(r"(?P<system>[a-z]+)/print-bin-(?P=system)_(?P<kind>[a-z]+)-(?P
 DIVIDER = re.compile(r"dividers/print-divider-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 TAB = re.compile(r"labels/flex/print-divider-tab-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 LID = re.compile(r"lids/print-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<style>flat|stacking)\.stl")
+HOOD = re.compile(r"lids/hood/print-hood-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<h>\d+(?:\.\d)?)mm-(?P<style>flat|stacking)\.stl")
 LID_FIT = 0.10   # the friction fit that held best in the test prints
+HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
 
@@ -60,7 +65,8 @@ def catalog():
     return {"heights": HEIGHTS,
             "systems": {s: {"kinds": k, "sizes": [[w, d] for w, d in sizes(s)]} for s, k in SYSTEMS.items()},
             "divider_depths": sorted({d for _, d in PRESETS}),
-            "lid_sizes": [[w, d] for w, d in sorted(PRESETS)]}
+            "lid_sizes": [[w, d] for w, d in sorted(PRESETS)],
+            "hood": {"min": HOOD_MIN, "max": HOOD_MAX}}
 
 
 def _lock(key):
@@ -102,7 +108,7 @@ def rendered(rel, root):
     """True if a catalog name is already in the cache under root, False if it would have to be rendered, None if rel is
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
-    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel)):
+    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)):
         return None
     return (root / rel).exists()
 
@@ -133,6 +139,13 @@ def path(rel, root, openscad):
         def make(out):
             _render(openscad, ["-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}", "-D", 'bin_type="universal"', "-D", f"FIT={LID_FIT}",
                                "-D", f'style="{style}"', "-D", 'grip="hole"', "scad/click_lid.scad"], out, GEN)
+    elif (m := HOOD.fullmatch(rel)):
+        w, d, h, style = float(m["w"]), float(m["d"]), float(m["h"]), m["style"]
+        if (w, d) not in PRESETS or not HOOD_MIN <= h <= HOOD_MAX or m["h"] != f"{h:g}":   # one name per lid
+            return None
+        def make(out):
+            _render(openscad, ["-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}", "-D", 'bin_type="universal"', "-D", f"FIT={LID_FIT}",
+                               "-D", f'style="{style}"', "-D", f"hood_h={h:g}", "scad/click_lid.scad"], out, GEN)
     else:
         return None
     out = root / rel

@@ -37,6 +37,8 @@ import { Library } from "./Library";
 import { Inventory } from "./Inventory";
 import { pack } from "../lib/pack";
 import type { InvRow } from "../lib/inventory";
+import { lidFile, lidLines, lidRise, type Lid } from "../lib/lids";
+import { LidPicker } from "./LidPicker";
 
 const SEAT = 4.4;   // a bin's bottom below the plate top
 
@@ -139,12 +141,14 @@ export function LayoutTab() {
       : null;
   const ghostOk = ghost ? fits(ghost, lib.get(ghost.file)!, g, layout.bins, lib, drag?.id) : false;
 
-  const place = (c0: Cand) => {
+  // a new bin gets the lid it comes with (the cell bins: their hood), a copy the lid of its original
+  const place = (c0: Cand & { lid?: Lid }) => {
     const c = { ...c0, z: c0.z ?? layer };
     const info = lib.get(c.file);
     if (!info || !fits(c, info, g, layout.bins, lib)) return false;
     const id = Math.random().toString(36).slice(2, 9);
-    editBins((b) => [...b, { id, ...c, z: c.z || undefined }]);
+    const lid = "lid" in c0 ? c0.lid : info.lid;
+    editBins((b) => [...b, { id, ...c, z: c.z || undefined, ...(lid ? { lid } : {}) }]);
     set({ selected: id });
     return true;
   };
@@ -193,7 +197,7 @@ export function LayoutTab() {
     const sel = selNow();
     if (!sel) return;
     const spot = copySpot(sel, lib.get(sel.file)!, g, layout.bins, lib);
-    if (spot && place(spot)) return;
+    if (spot && place({ ...spot, lid: sel.lid })) return;
     toast(t("No free spot for a copy"));
   };
 
@@ -444,7 +448,7 @@ export function LayoutTab() {
                     split,
                     printer: useStore.getState().printer,
                     bins: bom.map(({ file, count, filament, color }) => ({ file, count, filament: fn(filament || "Filament"), color })),
-                    parts: allParts.map((p) => ({ file: p.file, count: p.count, filament: fn(p.filament[0]), color: p.filament[1] })),
+                    parts: [...allParts, ...lids].map((p) => ({ file: p.file, count: p.count, filament: fn(p.filament[0]), color: p.filament[1] })),
                     plate: null,
                     plates: plates.map((pl) => ({ ...pl, filament: fn(pl.filament) })),
                     labels: engraved.map((l) => ({ ...l, filament: fn(labelFilament[0]), color: labelFilament[1] })),
@@ -488,6 +492,17 @@ export function LayoutTab() {
       }
     return [...m.values()];
   }, [inScope]);
+  // the lids on the bins: one line per lid file and filament, printed in the bin's filament
+  const lids = useMemo(
+    () =>
+      lidLines(inScope.flatMap((d) => d.layout.bins.map((b) => {
+        const info = lib.get(b.file);
+        const [color, filament] = binColor(b, info, d.layout.colorMode);
+        return { lid: b.lid, info, color: filament ? color : PART_DEFAULT[1], filament: filament || PART_DEFAULT[0] };
+      }))),
+    [inScope, lib],
+  );
+  const [showLids, setShowLids] = useState(true);
   // engraved flex labels for the labelled flex bins: one each, text as on the bin (fit 0.2: holds in every width)
   const [engrave, setEngrave] = useState(true);
   const engraved = useMemo(() => {
@@ -513,7 +528,7 @@ export function LayoutTab() {
   }));
   // filament estimate (solid volume -> grams); the baseplates of other drawers scale with their area from this one's
   const flexLabelFile = (w: number) => `labels/flex/print-flex-label-${w}_fit${FLEX_FIT}.stl`;
-  const vols = useVolumes([...bom.map((b) => b.file), ...allParts.map((p) => p.file), ...engraved.map((l) => flexLabelFile(l.w))]);
+  const vols = useVolumes([...bom.map((b) => b.file), ...allParts.map((p) => p.file), ...lids.map((l) => l.file), ...engraved.map((l) => flexLabelFile(l.w))]);
   const plateVol = useMemo(() => plate.segments.reduce((a, sg) => a + meshVolume(sg.pos), 0), [plate.segments]);
   const area = (pl: Record<string, ParamValue>) => {
     const sz = (pl.plate_size as number[] | undefined) ?? size ?? [0, 0];
@@ -525,8 +540,17 @@ export function LayoutTab() {
     return grams((plateVol * area(d.layout.plate)) / own, (d.layout.plateFilament ?? PLATE_DEFAULT)[0]);
   };
   // drawer height check: a bin's top over the drawer floor = the plate's top - the seat + the bin's own height
-  useVolumes(layout.bins.map((b) => b.file));   // fills `heights` for this drawer's bins
-  const topOf = (b: Placed) => (heights.has(b.file) ? top - SEAT + baseOfId(b.id) + heights.get(b.file)! : null);
+  // (and its lids: a lid adds its height over the bin's rim)
+  const lidOf = (b: Placed) => {
+    const i = b.lid && lib.get(b.file);
+    return i && b.lid ? lidFile(i, b.lid) : null;
+  };
+  useVolumes(layout.bins.flatMap((b) => [b.file, lidOf(b) ?? []].flat()));   // fills `heights` for this drawer's bins
+  const topOf = (b: Placed) => {
+    if (!heights.has(b.file)) return null;
+    const lf = lidOf(b);
+    return top - SEAT + baseOfId(b.id) + heights.get(b.file)! + (lf && heights.has(lf) ? lidRise(heights.get(lf)!) : 0);
+  };
   const tooTall = layout.height
     ? layout.bins.filter((b) => {
         const z = topOf(b);
@@ -554,6 +578,7 @@ export function LayoutTab() {
     };
     bom.forEach((b) => add(b.file, b.count, b.filament));
     allParts.forEach((p) => add(p.file, p.count, p.filament[0]));
+    lids.forEach((p) => add(p.file, p.count, p.filament[0]));
     engraved.forEach((l) => add(flexLabelFile(l.w), l.count, labelFilament[0]));
     const own = area(layout.plate);
     for (const d of inScope) {
@@ -569,6 +594,12 @@ export function LayoutTab() {
     bom.forEach((r) => m.set(r.file, (m.get(r.file) ?? 0) + r.count));
     return [...m.entries()].map(([file, count]) => ({ file, count }));
   }, [bom]);
+  // the zip's parts: the loose parts as they are, then the lids on bins (one count per lid file, whatever the filament)
+  const zipParts = useMemo(() => {
+    const m = new Map<string, number>();
+    lids.forEach((p) => m.set(p.file, (m.get(p.file) ?? 0) + p.count));
+    return [...allParts.map((p) => ({ file: p.file, count: p.count })), ...[...m.entries()].map(([file, count]) => ({ file, count }))];
+  }, [allParts, lids]);
   const [material, setMaterial] = useState("PLA Basic");
   const partLib = useMemo(() => library.filter((b) => b.type !== "bin"), [library]);
   const parts = layout.parts ?? [];
@@ -590,19 +621,33 @@ export function LayoutTab() {
     setParts(addPart(parts, lab.file));
     toast(t("Flex label {w} added", { w: selInfo.w }));
   };
-  const addLid = () => {
-    if (!selInfo) return;
-    const lid = partLib.find((p) => p.category === "Lid" && p.style === "flat" && p.w === selInfo.w && p.d === selInfo.d);
-    if (!lid) return toast(t("No lid for this size"));
-    setParts(addPart(parts, lid.file));
-    toast(t("Lid {w}×{d} added (flat; stacking in Parts)", { w: selInfo.w, d: selInfo.d }));
+  // lids on the selected bins (those of a size that has lids): drawn seated, printed with them
+  const hasLid = (b: Placed) => {
+    const i = lib.get(b.file);
+    return !!i && lib.has(lidFile(i, { style: "flat" }));
+  };
+  const setLid = (lid: Lid | undefined) => {
+    if (!group.some((id) => hasLid(layout.bins.find((b) => b.id === id)!))) return toast(t("No lid for this size"));
+    editBins((bs) => bs.map((b) => (inGroup(b.id) && hasLid(b) ? { ...b, lid } : b)));
+  };
+  const addLid = () => {   // the menu's "+ Lid": the flat lid on every selected bin that has none
+    const bare = group.map((id) => layout.bins.find((b) => b.id === id)!).filter((b) => b && !b.lid && hasLid(b));
+    if (!bare.length) return toast(t(group.some((id) => layout.bins.find((b) => b.id === id)?.lid) ? "It has a lid already: change it in the bin card" : "No lid for this size"));
+    editBins((bs) => bs.map((b) => (bare.includes(b) ? { ...b, lid: { style: "flat" } } : b)));
+    toast(t("Flat lid put on; change it in the bin card"));
   };
   const used = layout.bins.filter((b) => layerOf(b) === 0).reduce((a, b) => {
     const i = lib.get(b.file);
     return a + (i ? i.w * i.d : 0);
   }, 0);
+  const lidMesh = (b: Placed) => {
+    const f = showLids ? lidOf(b) : null;
+    return f && b.lid ? { file: f, lid: b.lid } : undefined;
+  };
   const sel = layout.bins.find((b) => b.id === selected);
   const selInfo = sel ? lib.get(sel.file) : undefined;
+  // what a bin is, under its size: label system and walls, or for the cell bins their name
+  const kindOf = (i: BinFile) => (i.system === "batteries" ? `${t("batteries")} · ${i.name ?? ""}` : `${t(i.system ?? "")} · ${t(i.kind ?? "")}`);
   const dirty = JSON.stringify(project().drawers.map((d) => d.layout)) !== saved;
 
   return (
@@ -818,11 +863,12 @@ export function LayoutTab() {
             const moving = drag?.id === b.id;
             // bins of other layers: the ones below as they are, the ones above faded; neither can be picked
             if (layerOf(b) !== layer)
-              return <BinMesh key={b.id} file={b.file} at={centre(b, info, baseOfId(b.id))} rot={b.rot} color={binColor(b, info, layout.colorMode)[0]} faded={layerOf(b) > layer} />;
+              return <BinMesh key={b.id} file={b.file} lid={lidMesh(b)} at={centre(b, info, baseOfId(b.id))} rot={b.rot} color={binColor(b, info, layout.colorMode)[0]} faded={layerOf(b) > layer} />;
             return (
               <BinMesh
                 key={b.id}
                 file={b.file}
+                lid={lidMesh(b)}
                 at={centre(b, info, baseOfId(b.id))}
                 rot={b.rot}
                 color={binColor(b, info, layout.colorMode)[0]}
@@ -993,7 +1039,7 @@ export function LayoutTab() {
                 [t("Zoom to it"), "F", () => frameBin(sel), false],
                 [t("+ Dividers"), "", addDividers, multi],
                 [t("+ Label"), "", addLabel, multi],
-                [t("+ Lid"), "", addLid, multi],
+                [t("+ Lid"), "", addLid, false],
                 [multi ? t("Remove {n}", { n: group.length }) : t("Remove"), "Del", removeGroup, false],
               ] as [string, string, () => void, boolean][]
             ).map(([label, key, run, off]) => (
@@ -1039,7 +1085,7 @@ export function LayoutTab() {
               ) : sel && selInfo ? (
                 <>
                   <b>{selInfo.w}×{selInfo.d}×{selInfo.h}</b>
-                  <span>{t(selInfo.system ?? "")} · {t(selInfo.kind ?? "")}</span>
+                  <span>{kindOf(selInfo)}</span>
                 </>
               ) : (
                 <span>{t("Click a bin to colour, turn or copy it")}</span>
@@ -1083,9 +1129,15 @@ export function LayoutTab() {
               <button className="ghost small" disabled={!sel || multi} onClick={copy}>{t("Copy (⌘D)")}</button>
               <button className="ghost small" disabled={!sel || multi} onClick={addDividers}>{t("+ Dividers")}</button>
               <button className="ghost small" disabled={!sel || multi} onClick={addLabel}>{t("+ Label")}</button>
-              <button className="ghost small" disabled={!sel || multi} onClick={addLid}>{t("+ Lid")}</button>
               <button className="ghost small danger" disabled={!sel} onClick={removeGroup}>{multi ? t("Remove {n}", { n: group.length }) : t("Remove")}</button>
             </div>
+            <LidPicker
+              key={`lid-${sel?.id ?? "none"}`}
+              lid={sel?.lid}
+              disabled={!sel || !group.some((id) => hasLid(layout.bins.find((b) => b.id === id)!))}
+              defaultHood={selInfo?.lid?.hood}
+              onChange={setLid}
+            />
           </div>
           <div className="card bom">
             <div className="bom-head">
@@ -1100,6 +1152,11 @@ export function LayoutTab() {
             <label className="labels-toggle">
               <input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} /> {t("Show labels on the bins")}
             </label>
+            {layout.bins.some((b) => b.lid) && (
+              <label className="labels-toggle">
+                <input type="checkbox" checked={showLids} onChange={(e) => setShowLids(e.target.checked)} /> {t("Show the lids on the bins")}
+              </label>
+            )}
             <div className="colour-by">
               <span>{t("Colour by")}</span>
               <div className="seg small">
@@ -1114,7 +1171,7 @@ export function LayoutTab() {
                 <span className="dot" style={{ background: color }} />
                 <span className="bom-name">
                   {info ? `${info.name ? info.name + " · " : ""}${info.w}×${info.d}×${info.h}` : file}
-                  <small>{info ? `${t(info.system ?? "")} · ${t(info.kind ?? "")}` : ""}{filament ? ` · ${fn(filament)}` : ""}</small>
+                  <small>{info ? (info.system === "batteries" ? t("batteries") : `${t(info.system ?? "")} · ${t(info.kind ?? "")}`) : ""}{filament ? ` · ${fn(filament)}` : ""}</small>
                   {labels.length > 0 && (
                     <small className="bom-labels" title={labels.join(" · ")}>
                       {labels.slice(0, 4).join(" · ")}
@@ -1128,7 +1185,20 @@ export function LayoutTab() {
                 </b>
               </div>
             ))}
-            {allParts.length > 0 && <div className="bom-sep">{t("Lids, dividers & labels")}</div>}
+            {(allParts.length > 0 || lids.length > 0) && <div className="bom-sep">{t("Lids, dividers & labels")}</div>}
+            {lids.map((l) => (
+              <div key={`${l.file}|${l.filament[0]}`} className="bom-row lid-line">
+                <span className="dot" style={{ background: l.filament[1] }} />
+                <span className="bom-name">
+                  {l.lid.hood ? t("Hood lid {w}×{d} · {h} mm", { w: l.w, d: l.d, h: l.lid.hood }) : `${t("Lid")} ${l.w}×${l.d}`} {t(l.lid.style)}
+                  <small>{t("on the bins")} · {fn(l.filament[0])}</small>
+                </span>
+                <b>
+                  {l.count}×
+                  {vols.has(l.file) && <small className="bom-g">{fmtGrams(grams(vols.get(l.file)!, l.filament[0]) * l.count)}</small>}
+                </b>
+              </div>
+            ))}
             {scope === "drawer" ? (
               <PartRows lines={parts} lib={lib} onChange={setParts} />
             ) : (
@@ -1221,7 +1291,7 @@ export function LayoutTab() {
                 setBusy(true);
                 try {
                   const name = layoutPreset ?? "layout";
-                  const blob = await api.zip({ name, bins: zipBins, parts: allParts.map((p) => ({ file: p.file, count: p.count })), labels: engraved, plate: null, plates: plates.map((pl) => ({ params: pl.params, label: pl.label })) });
+                  const blob = await api.zip({ name, bins: zipBins, parts: zipParts, labels: engraved, plate: null, plates: plates.map((pl) => ({ params: pl.params, label: pl.label })) });
                   download(blob, fileName(layoutPreset, "layout", "zip", "stl"));
                 } catch (e) {
                   toast((e as Error).message, "error");

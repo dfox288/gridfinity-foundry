@@ -9,7 +9,7 @@ export const HEIGHT_COLORS: Record<number, [string, string]> = {
   11: ["#BECF00", "Bright Green"], 12: ["#FF6A13", "Orange"], 13: ["#F55A74", "Pink"], 14: ["#0056B8", "Cobalt Blue"],
   15: ["#3F8E43", "Mistletoe Green"], 16: ["#9D432C", "Brown"], 17: ["#482960", "Indigo Purple"], 18: ["#9D2235", "Maroon Red"],
 };
-export const SYSTEM_COLORS: Record<string, [string, string]> = { groove: ["#0056B8", "Cobalt Blue"], click: ["#FF6A13", "Orange"], community: ["#00AE42", "Bambu Green"] };
+export const SYSTEM_COLORS: Record<string, [string, string]> = { groove: ["#0056B8", "Cobalt Blue"], click: ["#FF6A13", "Orange"], community: ["#00AE42", "Bambu Green"], batteries: ["#5E43B7", "Purple"] };
 export const PLATE_DEFAULT: [string, string] = ["PLA Basic · Gray", "#8E9089"];
 // a bin's colour and the filament it stands for
 export function binColor(b: Placed, info: BinFile | undefined, mode: Layout["colorMode"]): [string, string] {
