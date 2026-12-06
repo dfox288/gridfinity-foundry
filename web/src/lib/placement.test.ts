@@ -125,7 +125,7 @@ describe("arrowAxes", () => {
   });
 });
 
-import { baseFor, baseOf, floating } from "./placement";
+import { baseFor, baseOf, floating, footing, stackTop } from "./placement";
 
 describe("stacking", () => {
   const lib = new Map([
@@ -155,6 +155,30 @@ describe("stacking", () => {
   it("finds bins left floating", () => {
     const bins = [p("b", "1x1x3", 0, 0, 1), p("c", "1x1x3", 2, 2)];
     expect(floating(bins, lib)).toEqual(["b"]);
+  });
+  it("a bin on a stacking lid stands on the lid's grid, on a stacking hood over the hood", () => {
+    const one = { file: "1x1x3", x: 0, y: 0, rot: 0 as const, z: 1 };
+    const lidded = [{ ...p("a", "1x1x3", 0, 0), lid: { style: "stacking" as const } }];
+    expect(baseFor(one, { w: 1, d: 1 }, lidded, lib)).toBeCloseTo(21 + 5.2);   // lip 3.75 + plate 1.2 + grid 4.65 - seat 4.4
+    const hooded = [{ ...p("a", "1x1x3", 0, 0), lid: { style: "stacking" as const, hood: 28.3 } }];
+    expect(baseFor(one, { w: 1, d: 1 }, hooded, lib)).toBeCloseTo(21 + 28.3 + 5.2);
+    // and the layer above that adds up
+    const tower = [...hooded, { ...p("b", "1x1x3", 0, 0, 1), lid: { style: "stacking" as const } }, p("c", "1x1x3", 0, 0, 2)];
+    expect(baseOf(tower[2], tower, lib)).toBeCloseTo(21 + 28.3 + 5.2 + 21 + 5.2);
+    expect(stackTop(tower[0], tower, lib)).toBeCloseTo(21 + 28.3 + 5.2);
+  });
+  it("a bin cannot stand on a flat lid or flat hood, and a lidded bin next to a bare one is not level", () => {
+    const one = { file: "1x1x3", x: 0, y: 0, rot: 0 as const, z: 1 };
+    for (const lid of [{ style: "flat" as const }, { style: "flat" as const, hood: 12 }]) {
+      const bins = [{ ...p("a", "1x1x3", 0, 0), lid }];
+      expect(footing(one, { w: 1, d: 1 }, bins, lib)).toBe("flat-lid");
+      expect(fits(one, { w: 1, d: 1, h: 3 }, g, bins, lib)).toBe(false);
+      expect(floating([...bins, p("t", "1x1x3", 0, 0, 1)], lib)).toEqual(["t"]);
+    }
+    const mixed = [{ ...p("a", "1x1x3", 0, 0), lid: { style: "stacking" as const } }, p("b", "1x1x3", 1, 0)];
+    expect(footing({ ...one, file: "2x1x3" }, { w: 2, d: 1 }, mixed, lib)).toBe("level");
+    // without lids nothing changed: 7 mm per unit
+    expect(footing(one, { w: 1, d: 1 }, [p("a", "1x1x3", 0, 0)], lib)).toBe(21);
   });
 });
 

@@ -28,7 +28,7 @@ import { fitView, Scene, type Controls } from "./Scene";
 import { ViewButtons } from "./ViewButtons";
 import { FindBin } from "./FindBin";
 import { MOD, Shortcuts } from "./Shortcuts";
-import { arrowAxes, baseFor, baseOf, floating, layerOf, type Box, type Cand, copySpot, type Edge, fits, fp, resizeBox, sameKindSized, snap, whole } from "../lib/placement";
+import { arrowAxes, baseFor, baseOf, floating, footing, layerOf, stackTop, type Box, type Cand, copySpot, type Edge, fits, fp, resizeBox, sameKindSized, snap, whole } from "../lib/placement";
 
 const FLEX_FIT = 0.2;   // flex label press fit (mm, total): holds in every groove bin width
 import { binColor, PLATE_DEFAULT } from "../lib/colors";
@@ -37,10 +37,10 @@ import { Library } from "./Library";
 import { Inventory } from "./Inventory";
 import { pack } from "../lib/pack";
 import type { InvRow } from "../lib/inventory";
-import { lidFile, lidLines, lidRise, type Lid } from "../lib/lids";
+import { lidFile, lidLines, lidRise, SEAT, type Lid } from "../lib/lids";
 import { LidPicker } from "./LidPicker";
 
-const SEAT = 4.4;   // a bin's bottom below the plate top
+const FLAT_LID_MSG = "A flat lid carries no bin: only a stacking lid or hood does (change the lid in the bin card)";
 
 export function LayoutTab() {
   const { schema, bins: library, layout, layoutPreset, theme, selected, also, drawers, active, set, setLayoutPlate, editBins, undo, redo, toast } = useStore();
@@ -160,7 +160,7 @@ export function LayoutTab() {
   // the usual height of a layer (the most common top of the bins below), for the pointer plane and unsupported ghosts
   function layerFloor(l: number) {
     if (l === 0) return 0;
-    const tops = layout.bins.filter((b) => layerOf(b) === l - 1).map((b) => baseOfId(b.id) + 7 * (lib.get(b.file)?.h ?? 0));
+    const tops = layout.bins.filter((b) => layerOf(b) === l - 1).map((b) => stackTop(b, layout.bins, lib));
     if (!tops.length) return 0;
     const count = new Map<number, number>();
     tops.forEach((t) => count.set(t, (count.get(t) ?? 0) + 1));
@@ -558,7 +558,10 @@ export function LayoutTab() {
       })
     : [];
   const tallest = Math.max(0, ...layout.bins.map((b) => topOf(b) ?? 0));
+  // stacked bins that stand on a flat lid or flat hood (it carries nothing)
+  const onFlat = (bins: Placed[]) => bins.filter((b) => layerOf(b) > 0 && lib.has(b.file) && footing(b, lib.get(b.file)!, bins, lib, b.id) === "flat-lid");
   const floats = floating(layout.bins, lib);
+  const flatFloats = onFlat(layout.bins).length;
   // the tallest bin height (units) that fits under the drawer: 7 mm per unit plus the stacking lip, measured from a mesh
   const lip = (() => {
     for (const b of layout.bins) {
@@ -628,13 +631,16 @@ export function LayoutTab() {
   };
   const setLid = (lid: Lid | undefined) => {
     if (!group.some((id) => hasLid(layout.bins.find((b) => b.id === id)!))) return toast(t("No lid for this size"));
-    editBins((bs) => bs.map((b) => (inGroup(b.id) && hasLid(b) ? { ...b, lid } : b)));
+    const next = layout.bins.map((b) => (inGroup(b.id) && hasLid(b) ? { ...b, lid } : b));
+    editBins(() => next);
+    if (lid?.style === "flat" && onFlat(next).length) toast(t(FLAT_LID_MSG));
   };
   const addLid = () => {   // the menu's "+ Lid": the flat lid on every selected bin that has none
     const bare = group.map((id) => layout.bins.find((b) => b.id === id)!).filter((b) => b && !b.lid && hasLid(b));
     if (!bare.length) return toast(t(group.some((id) => layout.bins.find((b) => b.id === id)?.lid) ? "It has a lid already: change it in the bin card" : "No lid for this size"));
-    editBins((bs) => bs.map((b) => (bare.includes(b) ? { ...b, lid: { style: "flat" } } : b)));
-    toast(t("Flat lid put on; change it in the bin card"));
+    const next = layout.bins.map((b) => (bare.includes(b) ? { ...b, lid: { style: "flat" as const } } : b));
+    editBins(() => next);
+    toast(t(onFlat(next).length ? FLAT_LID_MSG : "Flat lid put on; change it in the bin card"));
   };
   const used = layout.bins.filter((b) => layerOf(b) === 0).reduce((a, b) => {
     const i = lib.get(b.file);
@@ -750,7 +756,8 @@ export function LayoutTab() {
           </div>
           <p className="hint">
             {t("{x} × {y} cells · {n} plate pieces · {p}% filled", { x: g.cellsX, y: g.cellsY, n: plate.segments.length || "–", p: Math.round((used / Math.max(1, g.cellsX * g.cellsY)) * 100) })}
-            {floats.length > 0 && <span className="bad"> · {t("{n} stacked bins have no level footing", { n: floats.length })}</span>}
+            {floats.length > flatFloats && <span className="bad"> · {t("{n} stacked bins have no level footing", { n: floats.length - flatFloats })}</span>}
+            {flatFloats > 0 && <span className="bad"> · {t("{n} stacked bins stand on a flat lid", { n: flatFloats })}</span>}
           </p>
           <div className="row-btns">
             <button className="ghost small" onClick={() => setShowOptions(!showOptions)}>{t(showOptions ? "Hide plate options" : "All plate options")}</button>
@@ -849,8 +856,10 @@ export function LayoutTab() {
               e.stopPropagation();
               const [x, y] = snap(e.point.x, e.point.y, armedInfo, armedRot, g);
               const c = { file: armedInfo.file, x, y, rot: armedRot, z: layer };
-              if (!place(c))
-                toast(t(layer > 0 && baseFor(c, armedInfo, layout.bins, lib) === null ? "No level footing here: a stacked bin needs bins of equal height under all of it" : "No room there"));
+              if (!place(c)) {
+                const why = layer > 0 ? footing(c, armedInfo, layout.bins, lib) : 0;
+                toast(t(why === "flat-lid" ? FLAT_LID_MSG : why === "level" ? "No level footing here: a stacked bin needs bins of equal height under all of it" : "No room there"));
+              }
               if (!e.shiftKey) setArmed(null);
             }}
           >
@@ -1320,7 +1329,8 @@ export function LayoutTab() {
                       const info = lib.get(b.file);
                       if (!info) return [];
                       const [w, dd] = fp(info, b.rot);
-                      return [{ x: b.x, y: b.y, w, d: dd, color: binColor(b, info, d.layout.colorMode)[0], text: b.label ?? "", size: `${info.w}×${info.d}×${info.h}` }];
+                      const lid = b.lid && { text: b.lid.hood ? t("Hood {h} mm", { h: b.lid.hood }) : t("Lid"), stacking: b.lid.style === "stacking" };
+                      return [{ x: b.x, y: b.y, w, d: dd, color: binColor(b, info, d.layout.colorMode)[0], text: b.label ?? "", size: `${info.w}×${info.d}×${info.h}`, ...(lid ? { lid } : {}) }];
                     }),
                   }));
                 });

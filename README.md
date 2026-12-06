@@ -37,7 +37,9 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   bin, or from the parts list).
 - **Lids**: every bin can get a lid in its card: a friction lid with a flat top or with a Gridfinity grid on top (a bin
   stands on it), or a hood lid of any height (in mm or in 7 mm units) for what sticks out of the bin. The lid is drawn on
-  the bin, counted in the drawer height, and printed with it (in the bin's colour, laid the way it prints).
+  the bin, counted in the drawer height, and printed with it (in the bin's colour, laid the way it prints). A bin stacked
+  on a stacking lid or stacking hood stands in its grid, that much higher; a flat lid carries no bin. The drawer map
+  marks the bins with a lid (a hood with its height), and hood lids of any height are loose parts too.
 - **Batteries**: bins for AA and AAA cells (16 or 25) and for coin cells (CR2032/2025/2016, LR44), the cells standing in
   pockets in a solid 3U bin; each is placed with the hood lid that covers its cells.
 - **Filament estimate**: grams per line of the print list and the total in grams and metres, from the solid volume of

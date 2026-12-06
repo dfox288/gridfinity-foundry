@@ -38,6 +38,21 @@ export function lidZ(binTop: number, lid: Lid, min: number, max: number) {
 // how far a lid reaches over the bin's top, from the height of its file
 export const lidRise = (fileHeight: number) => fileHeight + LID_BOTTOM;
 
+// Bins on a lid. A stacking lid (and a stacking hood) has a baseplate grid on top: a bin stands in it as on the plate,
+// its bottom SEAT under the grid's top. A flat lid or flat hood carries nothing (a bin would slide off).
+export const SEAT = 4.4;          // a bin's bottom under the top of the grid it stands in (the baseplate, a lid's grid)
+export const LIP = 3.75;          // a light bin's lip top over its 7 mm × h (a 6U bin is 45.75 mm)
+const PLATE_STACK = 1.2, PLATE_FLAT = 1.6, GRID = 4.65;   // click_lid.scad PLATE (stacking, flat), GRID; HOOD_ROOF = 1.6
+
+// the lid's top over the bin's lip top: the plate (and the grid), over the hood's clearance for a hood
+export const lidTop = (lid: Lid) => (lid.hood ? hoodMm(lid.hood) : 0) + (lid.style === "stacking" ? PLATE_STACK + GRID : PLATE_FLAT);
+
+// how much higher than on the bare bin (7 mm × h over its bottom) whatever is above a bin with this lid stands
+export const lidRest = (lid?: Lid) => (lid ? LIP + lidTop(lid) - SEAT : 0);
+
+// the same for a bin standing on it: 0 without a lid, the lid's rise for a stacking one, null for a flat one (no stacking)
+export const lidStack = (lid?: Lid): number | null => (!lid ? 0 : lid.style === "stacking" ? lidRest(lid) : null);
+
 // the print list's lines for the lids on bins: one per file and filament (a lid is printed in its bin's filament)
 export interface LidLine {
   file: string;

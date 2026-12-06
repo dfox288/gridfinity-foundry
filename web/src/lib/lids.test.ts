@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoodMm, lidFile, lidLines, lidRise, lidZ } from "./lids";
+import { hoodMm, lidFile, lidLines, lidRise, lidStack, lidTop, lidZ } from "./lids";
 
 describe("lids", () => {
   it("names the catalog files the server renders", () => {
@@ -22,6 +22,22 @@ describe("lids", () => {
     // a stacking lid stands on its ring at 0
     expect(lidZ(24.74, { style: "stacking" }, 0, 8.8)).toBeCloseTo(24.74 - 2.95);
     expect(lidRise(32.85)).toBeCloseTo(29.9);   // a flat 28.3 hood: 28.3 + 1.6 roof over the lip top
+  });
+
+  it("gives the height a bin stands higher on a stacking lid, and none on a flat one", () => {
+    // the lid's top over the lip top: click_lid.scad H (stacking 1.2 + 4.65, flat 1.6) and HH (hood + the same)
+    expect(lidTop({ style: "stacking" })).toBeCloseTo(5.85);
+    expect(lidTop({ style: "flat" })).toBeCloseTo(1.6);
+    expect(lidTop({ style: "stacking", hood: 28.3 })).toBeCloseTo(34.15);
+    expect(lidTop({ style: "flat", hood: 28.3 })).toBeCloseTo(29.9);
+    // its file reaches 2.95 lower (the ring): lidRise of the file height gives the same top
+    expect(lidRise(2.95 + 5.85)).toBeCloseTo(lidTop({ style: "stacking" }));
+    // a bin on it: lip 3.75 + the lid's top - seat 4.4 over the bare bin's 7 mm × h
+    expect(lidStack(undefined)).toBe(0);
+    expect(lidStack({ style: "stacking" })).toBeCloseTo(5.2);
+    expect(lidStack({ style: "stacking", hood: 7 })).toBeCloseTo(12.2);
+    expect(lidStack({ style: "flat" })).toBeNull();
+    expect(lidStack({ style: "flat", hood: 7 })).toBeNull();
   });
 
   it("counts lids per file and filament", () => {

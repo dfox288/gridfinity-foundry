@@ -271,6 +271,10 @@ a.signin { padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 99
 .lid-row select, .lid-row .combo { width: auto; padding: 4px 6px; font-size: 12px; }
 .lid-row .hood-h { width: 64px; padding: 4px 6px; font-size: 12px; }
 .lid-row .seg { flex-wrap: nowrap; }
+.hood-part-h { display: flex; align-items: center; gap: 4px; }
+.hood-part-h input { width: 72px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 5px 8px; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+.hood-part-h input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.hood-part-h .unit { color: var(--muted); font-size: 12px; }
 .lid-row .seg button { text-transform: none; }
 .filament-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swatches button { aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; padding: 0; }

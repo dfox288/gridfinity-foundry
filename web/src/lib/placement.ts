@@ -3,6 +3,7 @@
 import type { BinFile } from "../api";
 import type { Placed } from "../store";
 import { PITCH, type Grid } from "./grid";
+import { lidRest, lidStack } from "./lids";
 
 export type Cand = { file: string; x: number; y: number; rot: 0 | 1; z?: number };   // z: the layer, 0 = floor
 type Cells = Pick<Grid, "cellsX" | "cellsY">;
@@ -104,12 +105,14 @@ export function arrowAxes(fx: number, fy: number): Record<"ArrowUp" | "ArrowDown
 }
 
 // Where a bin on a layer above the floor stands: the height (mm above the floor bins' bottom) of the level tops of the
-// bins right below it that carry its whole footprint, or null if they do not (a gap, or tops at different heights)
-export function baseFor(c: Cand, info: Size, bins: Placed[], lib: Map<string, Size>, ignore?: string): number | null {
+// bins right below it that carry its whole footprint (a stacking lid on one of them raises its top by the lid's rise),
+// or why they do not: "level" (a gap, or tops at different heights) or "flat-lid" (one of them has a flat lid or hood)
+export type NoFooting = "level" | "flat-lid";
+export function footing(c: Cand, info: Size, bins: Placed[], lib: Map<string, Size>, ignore?: string): number | NoFooting {
   const layer = layerOf(c);
   if (layer === 0) return 0;
   const [w, d] = fp(info, c.rot);
-  let covered = 0;
+  let covered = 0, flat = false;
   const tops: number[] = [];
   for (const o of bins) {
     if (o.id === ignore || layerOf(o) !== layer - 1) continue;
@@ -119,10 +122,23 @@ export function baseFor(c: Cand, info: Size, bins: Placed[], lib: Map<string, Si
     const ox = Math.min(c.x + w, o.x + ow) - Math.max(c.x, o.x), oy = Math.min(c.y + d, o.y + od) - Math.max(c.y, o.y);
     if (ox <= 1e-6 || oy <= 1e-6) continue;
     covered += ox * oy;
-    tops.push(baseOf(o, bins, lib) + STACK_PITCH * (oi.h ?? 0));
+    const s = lidStack(o.lid);
+    if (s === null) flat = true;
+    else tops.push(baseOf(o, bins, lib) + STACK_PITCH * (oi.h ?? 0) + s);
   }
-  if (Math.abs(covered - w * d) > 1e-6 || !tops.length) return null;
-  return tops.every((t) => Math.abs(t - tops[0]) < 0.01) ? tops[0] : null;
+  if (flat) return "flat-lid";
+  if (Math.abs(covered - w * d) > 1e-6 || !tops.length) return "level";
+  return tops.every((t) => Math.abs(t - tops[0]) < 0.01) ? tops[0] : "level";
+}
+
+export function baseFor(c: Cand, info: Size, bins: Placed[], lib: Map<string, Size>, ignore?: string): number | null {
+  const f = footing(c, info, bins, lib, ignore);
+  return typeof f === "number" ? f : null;
+}
+
+// where the next layer starts over bin o: its top (7 mm × h over its bottom), raised by its lid
+export function stackTop(o: Placed, bins: Placed[], lib: Map<string, Size>): number {
+  return baseOf(o, bins, lib) + STACK_PITCH * (lib.get(o.file)?.h ?? 0) + lidRest(o.lid);
 }
 
 // where a placed bin stands (mm above the floor); a floating one is drawn on the highest bin below it, or on the floor
@@ -139,7 +155,7 @@ export function baseOf(b: Placed, bins: Placed[], lib: Map<string, Size>): numbe
     const oi = lib.get(o.file);
     if (!oi) continue;
     const [ow, od] = fp(oi, o.rot);
-    if (b.x < o.x + ow && o.x < b.x + w && b.y < o.y + od && o.y < b.y + d) best = Math.max(best, baseOf(o, bins, lib) + STACK_PITCH * (oi.h ?? 0));
+    if (b.x < o.x + ow && o.x < b.x + w && b.y < o.y + od && o.y < b.y + d) best = Math.max(best, stackTop(o, bins, lib));
   }
   return best;
 }

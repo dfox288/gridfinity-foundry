@@ -289,6 +289,15 @@ const DE: Record<string, string> = {
   "Show the lids on the bins": "Deckel auf den Boxen zeigen",
   "Flat lid put on; change it in the bin card": "Flacher Deckel aufgesetzt; in der Box-Karte ändern",
   "It has a lid already: change it in the bin card": "Hat schon einen Deckel: in der Box-Karte ändern",
+  // bins on lids, lids on the drawer map, loose hood lids
+  "A flat lid carries no bin: only a stacking lid or hood does (change the lid in the bin card)":
+    "Ein flacher Deckel trägt keine Box: nur ein stapelbarer Deckel oder eine stapelbare Haube (Deckel in der Box-Karte ändern)",
+  "{n} stacked bins stand on a flat lid": "{n} gestapelte Boxen stehen auf einem flachen Deckel",
+  "Hood {h} mm": "Haube {h} mm",
+  "Hood lid": "Haubendeckel",
+  "Hood height": "Haubenhöhe",
+  "A lid with a hood over what sticks out of the bin: the height is the room over the bin's rim.":
+    "Ein Deckel mit Haube über dem, was aus der Box ragt: die Höhe ist der Platz über dem Boxrand.",
   // bin kinds
   hex: "Waben",
   solid: "geschlossen",

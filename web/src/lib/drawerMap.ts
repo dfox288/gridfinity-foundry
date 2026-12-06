@@ -9,6 +9,7 @@ export interface MapBin {
   color: string;
   text: string;    // the label, or empty
   size: string;    // e.g. "2×1×6"
+  lid?: { text: string; stacking: boolean };   // the lid on it: "Lid", or "Hood 28.3 mm"; stacking: a grid on top
 }
 
 export interface MapDrawer {
@@ -33,6 +34,7 @@ function svg(d: MapDrawer, front: string) {
     const x = b.x * C, y = (d.cellsY - b.y - b.d) * C, w = b.w * C, h = b.d * C;
     const g = 1.2;
     out.push(`<rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="3" fill="${esc(b.color)}" fill-opacity="0.22" stroke="${esc(b.color)}" stroke-width="1.4"/>`);
+    if (b.lid) out.push(lidMark(x + g, y + g, w - 2 * g, b.color, b.lid));
     // the label as large as the bin allows, wrapped onto up to three lines
     const main = b.text || b.size;
     const words = main.split(/\s+/);
@@ -54,6 +56,23 @@ function svg(d: MapDrawer, front: string) {
   }
   out.push(`<text x="${W / 2}" y="${H + 13}" font-size="7" fill="#666" text-anchor="middle" letter-spacing="1">▼ ${esc(front)} ▼</text>`);
   out.push(`</svg>`);
+  return out.join("");
+}
+
+// a bin's lid: a tab in its colour across the top left corner, the lid's name in it (a hood with its height), and a
+// small 2×2 grid after it when it is a stacking one (a bin can stand on it)
+export function lidMark(x: number, y: number, w: number, color: string, lid: { text: string; stacking: boolean }) {
+  const fs = Math.max(2.6, Math.min(4.2, (w - 10) / (lid.text.length * 0.62)));
+  const tw = lid.text.length * fs * 0.62 + (lid.stacking ? fs * 1.6 : 0) + 4;
+  const h = fs + 2.4;
+  const out = [`<g class="lid-mark"><rect x="${x}" y="${y}" width="${Math.min(tw, w).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${esc(color)}"/>`];
+  out.push(`<text x="${x + 2}" y="${(y + h / 2).toFixed(2)}" font-size="${fs.toFixed(1)}" font-weight="700" fill="#fff" stroke="#000" stroke-width="0.25" paint-order="stroke" dominant-baseline="middle">${esc(lid.text)}</text>`);
+  if (lid.stacking) {
+    const s = fs * 0.45, gx = x + 2 + lid.text.length * fs * 0.62 + fs * 0.4, gy = y + h / 2 - s;
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]])
+      out.push(`<rect x="${(gx + i * (s + 0.3)).toFixed(2)}" y="${(gy + j * (s + 0.3)).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="none" stroke="#fff" stroke-width="0.4"/>`);
+  }
+  out.push("</g>");
   return out.join("");
 }
 
