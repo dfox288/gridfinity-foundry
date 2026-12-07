@@ -7,6 +7,7 @@ import { canChange, useStore } from "../store";
 import { useT } from "../lib/i18n";
 import { creatorName, uploadBins } from "../lib/upload";
 import { HeightPicker } from "./HeightPicker";
+import { CustomCells } from "./CustomCells";
 import { Select } from "./Select";
 
 export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; onArm: (f: string | null) => void; onFill: (bins: BinFile[], max: [number, number]) => void; maxU?: number }) {
@@ -145,6 +146,7 @@ export function Library({ armed, onArm, onFill, maxU }: { armed: string | null; 
         {list.length === 0 && <div className="empty">{t(community ? "No uploaded bins yet" : "No bins for this filter")}</div>}
       </div>
       {system === "batteries" && <p className="hint">{t("Batteries and coin cells stand in pockets in a solid 3U bin and stick out to grab. Each comes with a hood lid over them; change the lid in the bin card.")}</p>}
+      {system === "batteries" && <CustomCells armed={armed} onArm={onArm} />}
       {!fixed && maxU !== undefined && (
         <p className={`hint ${h > maxU ? "bad" : ""}`}>
           {maxU < 1 ? t("No bin fits under the drawer height") : h > maxU ? t("{h}U is too tall for this drawer: up to {max}U fit", { h, max: maxU }) : t("Up to {max}U fit this drawer", { max: maxU })}

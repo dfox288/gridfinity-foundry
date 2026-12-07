@@ -5,6 +5,18 @@ import { useStore } from "../store";
 export type Lang = "en" | "de";
 
 const DE: Record<string, string> = {
+  // batteries tab: a bin for any cell
+  "Custom cells": "Eigene Zellen",
+  Cell: "Zelle",
+  Footprint: "Grundfläche",
+  "Round, own size": "Rund, eigene Größe",
+  "Block, own size": "Block, eigene Größe",
+  Diameter: "Durchmesser",
+  Length: "Länge",
+  "Enter the cell's size in mm": "Größe der Zelle in mm eingeben",
+  "No cell fits this footprint: pick a bigger one": "Hier passt keine Zelle hinein: eine größere Grundfläche wählen",
+  "{n} cells · hood {hood} mm · bin with hood {total} mm high": "{n} Zellen · Haube {hood} mm · Box mit Haube {total} mm hoch",
+  Place: "Setzen",
   // top bar, tabs
   Baseplate: "Grundplatte",
   Layout: "Layout",

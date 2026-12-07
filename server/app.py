@@ -6,6 +6,8 @@ keeps presets, builds print zips, and serves the web app.
   GET  /api/legal                      which legal pages there are: ["imprint", "privacy"] (files in LEGAL_DIR)
   GET  /api/legal/<page>?lang=de|en    one as Markdown (LEGAL_DIR/<page>.<lang>.md, else the other language)
   GET  /api/catalog                    the bins, dividers and tab dividers that can be had (server/catalog.py), compact
+  GET  /api/cells?cell=<c>&w=&d=&h=    a battery bin for any cell (server/cell_layout.py): {count, pockets, hood, file, ...};
+                                       c = a preset (AA, 18650, 9V, ...), <diameter>x<length> or <width>x<depth>x<height>
   GET  /api/bins                       the labels, the battery and coin cell bins (system "batteries", ready-made in CELLS_DIR,
                                        listed in its cells.json, each with the hood its cells need) and the uploaded bins
                                        (system "community")
@@ -449,6 +451,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "not found"}, 404)
             if path == "/api/catalog" and method == "GET":
                 return self.send_json(catalog.catalog())
+            if path == "/api/cells" and method == "GET":
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                return self.send_json(catalog.cells_info(q.get("cell", ""), q.get("w", 0), q.get("d", 0), q.get("h", 3)))
             if path == "/api/volume" and method == "GET":
                 out, renders = {}, 0
                 for rel in parse_qs(urlparse(self.path).query).get("f", [])[:60]:

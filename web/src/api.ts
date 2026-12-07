@@ -2,6 +2,7 @@
 import { translate } from "./lib/i18n";
 import { useStore } from "./store";
 import type { Lid } from "./lib/lids";
+import type { CellLayout, CellsCatalog } from "./lib/cells";
 
 export type ParamValue = number | boolean | string | number[];
 
@@ -52,6 +53,7 @@ export interface Catalog {
   divider_depths: number[];
   lid_sizes?: [number, number][];   // one lid per footprint, fits every light bin of it
   hood?: { min: number; max: number };   // hood lids: any clearance over the lip in this range, mm
+  cells?: CellsCatalog;                  // battery bins for any cell: presets, limits, footprints, heights
 }
 
 export interface PresetInfo {
@@ -123,6 +125,9 @@ export const api = {
     return [...out, ...list];
   },
   catalog: () => fetch("/api/catalog").then((r) => json<Catalog>(r)),
+  // a battery bin for any cell: how many fit, the hood, the file (rendered when first fetched)
+  cells: (cell: string, w: number, d: number, h: number, signal?: AbortSignal) =>
+    fetch(`/api/cells?${new URLSearchParams({ cell, w: String(w), d: String(d), h: String(h) })}`, { signal }).then((r) => json<CellLayout>(r)),
   printers: () => fetch("/api/printers").then((r) => json<Printer[]>(r)),
   // /api/me sits behind oauth2-proxy: signed out it answers a plain 401 (sign-in on, nobody signed in)
   async me(): Promise<Me> {

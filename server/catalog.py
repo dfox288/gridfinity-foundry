@@ -12,6 +12,11 @@ height over the lip, for what sticks out of a bin (the battery and coin cell bin
       lids/print-lid-<w>x<d>-<style>.stl                    (flat, stacking; generator/scad/click_lid.scad, friction fit 0.10)
       lids/hood/print-hood-lid-<w>x<d>-<h>mm-<style>.stl    (the same with hood_h = h: the clearance over the bin's lip top
                                                              in mm, HOOD_MIN to HOOD_MAX, 0.1 steps, written as %g)
+      batteries/print-cell-bin-<cell>-<w>x<d>x<h>.stl      a battery bin for any cell: <cell> = <diameter>x<length> (round)
+                                                             or <width>x<depth>x<height> (a block, e.g. 9 V), as %g;
+                                                             pockets from server/cell_layout.py, cut by
+                                                             generator/scad/battery_bin.scad into a solid-foot cup
+                                                             (cells_info() says how many fit and which hood it needs)
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -19,6 +24,8 @@ label socket on a shelf in one corner (labels from MakerWorld 446624).
 """
 import json, os, re, subprocess, threading
 from pathlib import Path
+
+import cell_layout
 
 GEN = Path(os.environ.get("GENERATOR_DIR", "/app/generator")).resolve()
 GFX = Path(os.environ.get("GFX_DIR", "/opt/gfx")).resolve()
@@ -36,6 +43,7 @@ TAB = re.compile(r"labels/flex/print-divider-tab-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 LID = re.compile(r"lids/print-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<style>flat|stacking)\.stl")
 HOOD = re.compile(r"lids/hood/print-hood-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<h>\d+(?:\.\d)?)mm-(?P<style>flat|stacking)\.stl")
 LID_FIT = 0.10   # the friction fit that held best in the test prints
+CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
@@ -66,7 +74,32 @@ def catalog():
             "systems": {s: {"kinds": k, "sizes": [[w, d] for w, d in sizes(s)]} for s, k in SYSTEMS.items()},
             "divider_depths": sorted({d for _, d in PRESETS}),
             "lid_sizes": [[w, d] for w, d in sorted(PRESETS)],
-            "hood": {"min": HOOD_MIN, "max": HOOD_MAX}}
+            "hood": {"min": HOOD_MIN, "max": HOOD_MAX},
+            "cells": cells_catalog()}
+
+
+CELL_SIZES = [(w, d) for w, d in sorted(PRESETS) if w <= 4]   # battery bin footprints (long side first, as the lids)
+
+
+def cells_catalog():
+    """what the battery bins for any cell can be: presets, limits, footprints, heights"""
+    return {"presets": {k: list(v) for k, v in cell_layout.PRESETS.items()}, "limits": cell_layout.LIMITS,
+            "sizes": [[w, d] for w, d in CELL_SIZES], "heights": list(cell_layout.UNITS)[:5], "fit": cell_layout.FIT}
+
+
+def cell_file(dims, w, d, u):
+    return f"batteries/print-cell-bin-{cell_layout.spec_name(dims)}-{w:g}x{d:g}x{u}.stl"
+
+
+def cells_info(cell, w, d, u):
+    """the layout of a battery bin (cell_layout.layout) and its file name; ValueError for what cannot be made"""
+    w, d, u = float(w), float(d), int(u)
+    if (w, d) not in CELL_SIZES:
+        raise ValueError("footprint: one of the lid sizes up to 4 wide, long side first")
+    if u not in list(cell_layout.UNITS)[:5]:
+        raise ValueError("height: 2 to 6 units")
+    lay = cell_layout.layout(cell, w, d, u)
+    return {**lay, "file": cell_file(tuple(lay["cell"]), w, d, u) if lay["count"] else None}
 
 
 def _lock(key):
@@ -108,7 +141,8 @@ def rendered(rel, root):
     """True if a catalog name is already in the cache under root, False if it would have to be rendered, None if rel is
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
-    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)):
+    if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)
+            or CELLBIN.fullmatch(rel)):
         return None
     return (root / rel).exists()
 
@@ -146,6 +180,15 @@ def path(rel, root, openscad):
         def make(out):
             _render(openscad, ["-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}", "-D", 'bin_type="universal"', "-D", f"FIT={LID_FIT}",
                                "-D", f'style="{style}"', "-D", f"hood_h={h:g}", "scad/click_lid.scad"], out, GEN)
+    elif (m := CELLBIN.fullmatch(rel)):
+        try:
+            info = cells_info(m["cell"], m["w"], m["d"], m["h"])
+        except ValueError:
+            return None
+        if info["file"] != rel:   # one name per bin
+            return None
+        def make(out):
+            _render_cells(openscad, root, info, out)
     else:
         return None
     out = root / rel
@@ -155,3 +198,23 @@ def path(rel, root, openscad):
             threading.Thread(target=_prune, args=(root,), daemon=True).start()
     os.utime(out)   # last use, for _prune
     return out
+
+
+def _cup(openscad, root, w, d, u):
+    """Gridfinity Extended basic cup with solid feet and the stacking lip, for the battery bins"""
+    out = root / ".base" / "cells" / f"cup-{w:g}x{d:g}x{u}.stl"
+    with _lock(out):
+        if not out.exists():
+            _render(openscad, ["-D", f"width=[{w:g},0]", "-D", f"depth=[{d:g},0]", "-D", f"height=[{u},0]", "-D", 'lip_style="normal"',
+                               "-D", 'efficient_floor="off"', "-D", 'label_style="disabled"', "-D", 'fingerslide="none"',
+                               str(GFX / "gridfinity_basic_cup.scad")], out, GFX)
+    return out
+
+
+def _render_cells(openscad, root, info, out):
+    dims, w, d, u = info["cell"], info["w"], info["d"], info["u"]
+    pts = "[" + ",".join("[" + ",".join(f"{v:.3f}" for v in p) + "]" for p in info["pockets"]) + "]"
+    shape = ["-D", f"cell_d={dims[0]:g}"] if info["round"] else ["-D", f"block=[{dims[0]:g},{dims[1]:g}]"]
+    _render(openscad, ["-D", f'bin="{_cup(openscad, root, w, d, u)}"', "-D", 'lip="normal"', "-D", f"cells_x={w:g}",
+                       "-D", f"cells_y={d:g}", "-D", f"height={u}", "-D", 'cell="custom"', *shape, "-D", f"cell_l={dims[-1]:g}",
+                       "-D", f"pockets={pts}", "-D", f"clr={info['fit']:g}", "-D", f"ch={info['chamfer']:g}", "scad/battery_bin.scad"], out, GEN)

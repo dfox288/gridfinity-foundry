@@ -39,6 +39,7 @@ import { pack } from "../lib/pack";
 import type { InvRow } from "../lib/inventory";
 import { lidFile, lidLines, lidRise, SEAT, type Lid } from "../lib/lids";
 import { LidPicker } from "./LidPicker";
+import { cellBinEntry } from "../lib/cells";
 
 const FLAT_LID_MSG = "A flat lid carries no bin: only a stacking lid or hood does (change the lid in the bin card)";
 
@@ -49,7 +50,16 @@ export function LayoutTab() {
   const multi = group.length > 1;
   const inGroup = (id: string) => group.includes(id);
   const removeGroup = () => (editBins((b) => b.filter((x) => !inGroup(x.id))), set({ selected: null }));
-  const lib = useMemo(() => new Map(library.map((b) => [b.file, b])), [library]);
+  // the library, plus the battery bins for any cell that saved layouts name (they are made on demand, not listed)
+  const lib = useMemo(() => {
+    const m = new Map(library.map((b) => [b.file, b]));
+    for (const b of [...layout.bins, ...drawers.flatMap((d) => d.layout.bins)])
+      if (!m.has(b.file)) {
+        const e = cellBinEntry(b.file);
+        if (e) m.set(b.file, e);
+      }
+    return m;
+  }, [library, layout.bins, drawers]);
   const t = useT();
   const lang = useStore((s) => s.lang);
   const fn = (f: string) => filamentName(f, lang);
