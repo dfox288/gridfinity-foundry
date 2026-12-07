@@ -5,6 +5,8 @@ RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+# the unit tests check library/cells/cells.json (src/lib/cells.test.ts)
+COPY library/cells/cells.json /library/cells/cells.json
 RUN pnpm build && pnpm test
 
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS gridflock

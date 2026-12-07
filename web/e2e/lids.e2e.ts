@@ -130,3 +130,18 @@ test("battery bins: placed with their hood lid, which goes into the print list a
   expect(body).toContain("bins/1x_print-battery-bin-aa-16-2x2x3.stl");
   expect(body).toContain("parts/1x_print-hood-lid-2x2-28.3mm-flat.stl");
 });
+
+test("the AA 22 option bin is placed with its 33.3 mm flat hood", async ({ page }) => {
+  await openLayout(page);
+  await page.locator(".library .seg button", { hasText: "batteries" }).click();
+  const item = page.locator(".lib-item", { hasText: /^2×2×3AA × 22$/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  await clickAt(page, await toScreen(page, 1, 1, 5));
+  await expect.poll(() => state(page, "s.layout.bins.length")).toBe(1);
+  expect(await state(page, "s.layout.bins[0].file")).toBe("cells/print-battery-bin-aa-22-2x2x3.stl");
+  expect(await state(page, "s.layout.bins[0].lid")).toEqual({ style: "flat", hood: 33.3 });
+  await expect(page.locator(".lid-line .bom-name", { hasText: "Hood lid 2×2 · 33.3 mm flat" })).toBeVisible();
+  expect((await page.request.get("/files/bins/cells/print-battery-bin-aa-22-2x2x3.stl")).status()).toBe(200);
+  expect((await page.request.get("/files/bins/lids/hood/print-hood-lid-2x2-33.3mm-flat.stl")).status()).toBe(200);
+});
