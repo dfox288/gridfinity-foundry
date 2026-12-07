@@ -15,7 +15,8 @@ A cell is round (diameter x length) or a block (width x depth x height), see PRE
   for a half foot) goes down to FLOOR_FOOT (1.0, 0.2 over the foot's bottom chamfer); any other pocket stands over the
   gaps between the feet at FLOOR_GAP (6.0: the feet join into one body at z 5.0). A floor is raised so that at least
   GRAB mm (or half the cell) sticks out over the rim;
-- hood clearance = the highest cell top - the lip top (7 u + 3.74) + 1.5 mm air, rounded up to 0.1 (at least 2.0).
+- hood clearance = the highest cell top - the lip top (7 u + 3.74) + 1.5 mm air, rounded up to a whole Gridfinity unit
+  (a multiple of 7 mm, as hood_u; since 2026-12-07, until then rounded up to 0.1), at least 2.0.
 Packers tried, the best kept (most cells, then the lowest cell top, then the more regular layout, then the thickest rib): a square grid, a staggered
 (hexagonal) grid both ways, the feet-aware grid (a grid inside each foot, then pockets over the gaps), and a greedy
 bottom-left fill (blocks: both ways round, mixed). Whole and half cells; the feet are laid out as Gridfinity Extended
@@ -59,7 +60,8 @@ def lip_top(u):
 
 def hood_for(cell_top, u=3):
     """hood clearance over the lip top for cells whose tops reach cell_top (mm over the bin's bottom)"""
-    return max(HOOD_MIN, math.ceil((cell_top - lip_top(u) + AIR) * 10 - 1e-6) / 10)
+    # whole 7 mm units (since 2026-12-07; before: rounded up to 0.1 mm)
+    return max(HOOD_MIN, 7 * math.ceil((cell_top - lip_top(u) + AIR) / 7 - 1e-6))
 
 
 def fmt(v):

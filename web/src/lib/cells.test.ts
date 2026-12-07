@@ -33,12 +33,12 @@ describe("cells.json", () => {
     }
   });
 
-  it("is sorted by cell, then count, and has the AA 22 option with its 33.3 mm hood", () => {
+  it("is sorted by cell, then count, and has the AA 22 option with its 35 mm hood (whole 7 mm units)", () => {
     const key = (b: (typeof bins)[number]) => [b.kind, Number(b.name.split(" × ")[1])] as const;
     const sorted = [...bins].sort((a, b) => key(a)[0].localeCompare(key(b)[0]) || key(a)[1] - key(b)[1]);
     expect(bins.map((b) => b.file)).toEqual(sorted.map((b) => b.file));
     expect(bins.find((b) => b.name === "AA × 22")).toEqual({
-      file: "print-battery-bin-aa-22-2x2x3.stl", kind: "aa", name: "AA × 22", w: 2, d: 2, h: 3, hood: 33.3,
+      file: "print-battery-bin-aa-22-2x2x3.stl", kind: "aa", name: "AA × 22", w: 2, d: 2, h: 3, hood: 35,
     });
   });
 });

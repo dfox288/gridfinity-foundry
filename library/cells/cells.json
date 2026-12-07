@@ -1,13 +1,13 @@
 {
-  "about": "Bins for batteries and coin cells, ready-made (not rendered on demand). Cells stand in pockets or slots cut into a solid 3U light bin with the normal stacking lip; each comes with a hood lid (lids/hood/..., rendered on demand) whose clearance over the lip top is `hood` mm: the cell tops + 1.5 mm air. Pockets are the cell + 0.3 mm; coin cell slots 3.6 mm (CR2032; a CR2025 or CR2016 leans in it) and 5.7 mm (LR44).",
+  "about": "Bins for batteries and coin cells, ready-made (not rendered on demand). Cells stand in pockets or slots cut into a solid 3U light bin with the normal stacking lip; each comes with a hood lid (lids/hood/..., rendered on demand) whose clearance over the lip top is `hood` mm: the cell tops + 1.5 mm air, rounded up to whole 7 mm units, and a finger recess in its front wall. Pockets are the cell + 0.3 mm; coin cell slots 3.6 mm (CR2032; a CR2025 or CR2016 leans in it) and 5.7 mm (LR44).",
   "bins": [
-    {"file": "print-battery-bin-aa-16-2x2x3.stl", "kind": "aa", "name": "AA × 16", "w": 2, "d": 2, "h": 3, "hood": 28.3},
-    {"file": "print-battery-bin-aa-22-2x2x3.stl", "kind": "aa", "name": "AA × 22", "w": 2, "d": 2, "h": 3, "hood": 33.3},
-    {"file": "print-battery-bin-aaa-16-2x2x3.stl", "kind": "aaa", "name": "AAA × 16", "w": 2, "d": 2, "h": 3, "hood": 22.3},
-    {"file": "print-battery-bin-aaa-25-2x2x3.stl", "kind": "aaa", "name": "AAA × 25", "w": 2, "d": 2, "h": 3, "hood": 27.3},
-    {"file": "print-coin-cell-bin-cr2032-7-1x1x3.stl", "kind": "cr2032", "name": "CR2032 × 7", "w": 1, "d": 1, "h": 3, "hood": 6.8},
-    {"file": "print-coin-cell-bin-cr2032-21-2x1x3.stl", "kind": "cr2032", "name": "CR2032 × 21", "w": 2, "d": 1, "h": 3, "hood": 6.8},
-    {"file": "print-coin-cell-bin-lr44-10-1x1x3.stl", "kind": "lr44", "name": "LR44 × 10", "w": 1, "d": 1, "h": 3, "hood": 2.9},
-    {"file": "print-coin-cell-bin-lr44-22-2x1x3.stl", "kind": "lr44", "name": "LR44 × 22", "w": 2, "d": 1, "h": 3, "hood": 2.9}
+    {"file": "print-battery-bin-aa-16-2x2x3.stl", "kind": "aa", "name": "AA × 16", "w": 2, "d": 2, "h": 3, "hood": 35},
+    {"file": "print-battery-bin-aa-22-2x2x3.stl", "kind": "aa", "name": "AA × 22", "w": 2, "d": 2, "h": 3, "hood": 35},
+    {"file": "print-battery-bin-aaa-16-2x2x3.stl", "kind": "aaa", "name": "AAA × 16", "w": 2, "d": 2, "h": 3, "hood": 28},
+    {"file": "print-battery-bin-aaa-25-2x2x3.stl", "kind": "aaa", "name": "AAA × 25", "w": 2, "d": 2, "h": 3, "hood": 28},
+    {"file": "print-coin-cell-bin-cr2032-7-1x1x3.stl", "kind": "cr2032", "name": "CR2032 × 7", "w": 1, "d": 1, "h": 3, "hood": 7},
+    {"file": "print-coin-cell-bin-cr2032-21-2x1x3.stl", "kind": "cr2032", "name": "CR2032 × 21", "w": 2, "d": 1, "h": 3, "hood": 7},
+    {"file": "print-coin-cell-bin-lr44-10-1x1x3.stl", "kind": "lr44", "name": "LR44 × 10", "w": 1, "d": 1, "h": 3, "hood": 7},
+    {"file": "print-coin-cell-bin-lr44-22-2x1x3.stl", "kind": "lr44", "name": "LR44 × 22", "w": 2, "d": 1, "h": 3, "hood": 7}
   ]
 }

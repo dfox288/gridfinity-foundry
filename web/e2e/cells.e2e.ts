@@ -10,29 +10,29 @@ test("custom cells: an 18650 bin is counted, placed with its hood and goes into 
   const box = page.getByTestId("custom-cells");
   await box.getByRole("combobox", { name: "Cell" }).selectOption("18650");
   await box.getByRole("combobox", { name: "Footprint" }).selectOption("2x2");
-  await expect(result(page)).toHaveText("12 cells · hood 48 mm · bin with hood 74.3 mm high");
+  await expect(result(page)).toHaveText("12 cells · hood 49 mm · bin with hood 75.3 mm high");
   await box.getByRole("button", { name: "Place" }).click();
   await clickAt(page, await toScreen(page, 1, 1, 5));
   await expect.poll(() => state(page, "s.layout.bins.length")).toBe(1);
   const file = "batteries/print-cell-bin-18.6x65.2-2x2x3.stl";
   expect(await state(page, "s.layout.bins[0].file")).toBe(file);
-  expect(await state(page, "s.layout.bins[0].lid")).toEqual({ style: "flat", hood: 48 });
+  expect(await state(page, "s.layout.bins[0].lid")).toEqual({ style: "flat", hood: 49 });
   await expect(page.locator(".bom-name", { hasText: "18650 × 12 · 2×2×3" })).toBeVisible();
-  await expect(page.locator(".lid-line .bom-name", { hasText: "Hood lid 2×2 · 48 mm flat" })).toBeVisible();
+  await expect(page.locator(".lid-line .bom-name", { hasText: "Hood lid 2×2 · 49 mm flat" })).toBeVisible();
   // the bin itself: rendered on demand, a binary STL of 2×2 cells
   const stl = await page.request.get(`/files/bins/${file}`);
   expect(stl.status()).toBe(200);
   expect((await stl.body()).length).toBeGreaterThan(100_000);
   const zip = await page.request.post("/api/zip", {
-    data: { name: "t", bins: [{ file, count: 1 }], parts: [{ file: "lids/hood/print-hood-lid-2x2-48mm-flat.stl", count: 1 }] },
+    data: { name: "t", bins: [{ file, count: 1 }], parts: [{ file: "lids/hood/print-hood-lid-2x2-49mm-flat.stl", count: 1 }] },
   });
   expect(zip.status()).toBe(200);
   const body = (await zip.body()).toString("latin1");
   expect(body).toContain("bins/1x_print-cell-bin-18.6x65.2-2x2x3.stl");
-  expect(body).toContain("parts/1x_print-hood-lid-2x2-48mm-flat.stl");
+  expect(body).toContain("parts/1x_print-hood-lid-2x2-49mm-flat.stl");
   const bambu = await page.request.post("/api/bambu", {
     data: { name: "t", printer: "Bambu Lab P1S 0.4 nozzle", bins: [{ file, count: 1, filament: "PLA Basic · Jade White", color: "#FFFFFF" }],
-            parts: [{ file: "lids/hood/print-hood-lid-2x2-48mm-flat.stl", count: 1, filament: "PLA Basic · Jade White", color: "#FFFFFF" }], plate: null },
+            parts: [{ file: "lids/hood/print-hood-lid-2x2-49mm-flat.stl", count: 1, filament: "PLA Basic · Jade White", color: "#FFFFFF" }], plate: null },
   });
   expect(bambu.status()).toBe(200);
   expect(Number(bambu.headers()["x-plates"])).toBeGreaterThanOrEqual(1);
@@ -44,17 +44,17 @@ test("custom cells: a 9 V block, an own round size, a footprint too small, and n
   const box = page.getByTestId("custom-cells");
   await box.getByRole("combobox", { name: "Cell" }).selectOption("9V");
   await box.getByRole("combobox", { name: "Footprint" }).selectOption("2x1");
-  await expect(result(page)).toHaveText("4 cells · hood 31.3 mm · bin with hood 57.6 mm high");
+  await expect(result(page)).toHaveText("4 cells · hood 35 mm · bin with hood 61.3 mm high");
   await box.getByRole("combobox", { name: "Cell" }).selectOption("round");
   await box.getByRole("textbox", { name: "Diameter" }).fill("21.7");
   await box.getByRole("textbox", { name: "Length" }).fill("70.4");
-  await expect(result(page)).toHaveText("3 cells · hood 53.2 mm · bin with hood 79.5 mm high");
+  await expect(result(page)).toHaveText("3 cells · hood 56 mm · bin with hood 82.3 mm high");
   await box.getByRole("textbox", { name: "Diameter" }).fill("40");
   await box.getByRole("combobox", { name: "Footprint" }).selectOption("1x1");
   await expect(result(page)).toHaveText("No cell fits this footprint: pick a bigger one");
   await expect(box.getByRole("button", { name: "Place" })).toBeDisabled();
   const api = await page.request.get("/api/cells?cell=CR123A&w=1&d=1&h=3");
-  expect(await api.json()).toMatchObject({ count: 2, hood: 12.3, file: "batteries/print-cell-bin-17x34.5-1x1x3.stl" });
+  expect(await api.json()).toMatchObject({ count: 2, hood: 14, file: "batteries/print-cell-bin-17x34.5-1x1x3.stl" });
   expect((await page.request.get("/api/cells?cell=AA&w=1&d=2&h=3")).status()).toBe(400);
   for (const bad of ["17.0x34.5-1x1x3", "17x34.5-1x2x3", "17x34.5-1x1x9", "40x70-1x1x3"])
     expect((await page.request.get(`/files/bins/batteries/print-cell-bin-${bad}.stl`)).status()).toBe(404);

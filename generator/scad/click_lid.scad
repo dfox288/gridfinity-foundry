@@ -41,12 +41,18 @@ grip = "hole";         // "hole": a fingertip hole in the front right corner (li
 // RING_IN (3.6) in from the bin's outer face up to the lip top + 1.6. style "flat": a HOOD_ROOF roof, printed upside down
 // (roof on the bed); "stacking": the lid's grid on the roof (a bin stands on the hood), printed on the ring like the
 // stacking lid (the grid's ridges are knife edges, they cannot go on the bed), roof bridging. No fingertip hole (grab the
-// hood); the pry notch stays. Use bin_type="universal".
+// hood); a finger recess in the front wall instead of the pry notch (finger = false: the pry notch). Use bin_type="universal".
 //   openscad --backend Manifold -D cells_x=2 -D cells_y=1 -D 'bin_type="universal"' -D hood_h=12 -D 'style="flat"' -o hood.stl click_lid.scad
 hood_h = 0;            // 0: a plain lid (the rest of this file); > 0: a hood lid
 hood_u = 0;            // > 0: hood_h = 7 * hood_u
 HOOD_W = 2.0;          // hood wall (>= 1.6 for the 0.6 nozzle)
 HOOD_ROOF = 1.6;       // flat hood roof
+finger = true;         // hood: a finger recess in the front wall, so a tight hood lifts off easily (false: the pry notch instead):
+                       // FINGER_W wide, FINGER_D deep, open at the bottom, a flat ledge on top for the finger pad; the wall
+                       // is thickened inside up to RING_IN behind it (1.2 stays), 45 deg on top so it prints both ways
+FINGER_W = 20;
+FINGER_D = 2.4;
+FINGER_Z = 7;          // ledge height over the lip top (lowered on short hoods)
 HOLE_IN = 4.8;         // hole edge from the outer edge (the ring's inner face is at 3.6; the 0.6 chamfer stays clear of it)
 $fn = 48;
 
@@ -169,14 +175,31 @@ module hood() {
     translate([0, 0, HOOD_STEP]) linear_extrude(HOOD - HOOD_STEP) at(HOOD_W);
     if (style == "stacking") for (i = [0 : cells_x - 1], j = [0 : cells_y - 1])
       translate([-21 * cells_x + 21 + 42 * i, -21 * cells_y + 21 + 42 * j, HH]) pocket();
-    hull() for (s = [-1, 1]) translate([s * 7, -D / 2, 0]) {   // pry notch, as the lid's
+    if (!finger) hull() for (s = [-1, 1]) translate([s * 7, -D / 2, 0]) {   // pry notch, as the lid's
       translate([0, 0, -0.01]) cylinder(r = 1.0 + PRY_H, h = 0.01);
       translate([0, 0, PRY_H]) cylinder(r = 1.0, h = 0.01);
     }
   }
 }
+FZ = min(FINGER_Z, HOOD - 1.2);                         // ledge height; on short hoods 1.2 under the ceiling
+module finger_back() {   // inside the front wall, behind the recess: up to RING_IN, 45 deg on top, cut at the ceiling
+  w = FINGER_W + 4; t = RING_IN - HOOD_W;   // (on a 7 mm hood the slope reaches the ceiling; it must not poke through the roof)
+  translate([0, -D / 2 + HOOD_W - 0.01, 0]) rotate([90, 0, 90]) translate([0, 0, -w / 2]) linear_extrude(w)
+    intersection() {
+      polygon([[0, 0], [t + 0.01, 0], [t + 0.01, FZ + 1.2], [0, FZ + 1.2 + t + 0.01]]);
+      square([t + 0.01, HOOD + 0.01]);
+    }
+}
+module finger_cut() {    // open at the bottom, ends rounded seen from the front, ledge flat; never below the lip top
+  r = min(3, FZ / 2);      // (on a hood under 7.2 the rounding shrinks, so the cut stays out of the ring and its seat)
+  translate([0, -D / 2 - 1, 0]) rotate([-90, 0, 0]) linear_extrude(FINGER_D + 1)
+    hull() for (s = [-1, 1]) {
+      translate([s * (FINGER_W / 2 - r), -(FZ - r)]) circle(r = r);
+      translate([s * (FINGER_W / 2 - r) - r, -0.01]) square([2 * r, 0.01]);
+    }
+}
 module lid() { union() { top(); ring_all(); } }
-module hood_lid() { union() { hood(); ring_all(); } }
+module hood_lid() { difference() { union() { hood(); ring_all(); if (finger) finger_back(); } if (finger) finger_cut(); } }
 if (hood_h > 0 || hood_u > 0) {
   if (orient == "seated") hood_lid();
   if (orient == "print") {
