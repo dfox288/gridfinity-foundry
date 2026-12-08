@@ -1,4 +1,4 @@
-"""Unit tests for the lid seats: a hood lid rendered by the app sits with its ring just touching the bin's lip (HOOD_FIT 0,
+"""Unit tests for the lid seats: a hood lid rendered by the app sits with its ring 0.05 mm off the bin's lip (HOOD_FIT -0.05, the hood fit test's best;
 Reza 2026-12-08, Q18428 b: with the lids' 0.10 the hoods needed pliers), while flat lids still press 0.10 into it.
 
 Run: python3 -m unittest discover -s server -p 'test_*.py'
@@ -55,11 +55,11 @@ class LidSeat(unittest.TestCase):
                 t.join()
         cls.tmp.cleanup()
 
-    def test_hood_just_touches(self):
-        self.assertEqual(catalog.HOOD_FIT, 0.0)
+    def test_hood_seat_gap(self):
+        self.assertEqual(catalog.HOOD_FIT, -0.05)
         f = catalog.path("lids/hood/print-hood-lid-2x1-7mm-flat.stl", self.root, openscad)
         self.assertIn(catalog.HOOD_SEAT, f.parts)   # cached per seat: an old seat is never served
-        self.assertAlmostEqual(overlap(f, 2, 1), 0.0, places=3)
+        self.assertAlmostEqual(overlap(f, 2, 1), -0.05, places=3)
 
     def test_flat_lid_presses(self):
         f = catalog.path("lids/print-lid-2x1-flat.stl", self.root, openscad)

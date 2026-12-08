@@ -34,7 +34,7 @@ PLATE = style == "flat" ? 1.6 : 1.2;   // lid plate (flat: 1.6, so 0.5 stays ove
 RING_IN = 3.6;         // ring inner face (u)
 PRY_H = 0.6;           // pry notch height at the edge
 grip = "hole";         // "hole": a fingertip hole in the front right corner (lift it without a fingernail); "notch": the pry notch only
-// Hood lid: the same seat as the universal lid (ring_all, lead-in) but its own fit HOOD_FIT (0: just touching), with a hood over whatever sticks out of the
+// Hood lid: the same seat as the universal lid (ring_all, lead-in) but its own fit HOOD_FIT (-0.05: a 0.05 gap), with a hood over whatever sticks out of the
 // bin (battery cells, coin cells). hood_h = inner clearance from the lip top (z 0) to the hood's ceiling, in mm; hood_u > 0
 // sets it in Gridfinity units (hood_h = 7 * hood_u). The outer face is the bin's outline (it never reaches over a
 // neighbour), wall HOOD_W above a 45 deg step from the ring's inner face (RING_IN), so anything inside the bin must stay
@@ -56,8 +56,8 @@ FINGER_Z = 7;          // ledge height over the lip top (lowered on short hoods)
 // Hood seat: with the flat lids' FIT 0.10 the hoods were far too tight (pliers). A flat lid peels off corner by corner
 // (its plate bends); a hood is a stiff box that must come off straight and wedges in the 2.95 deep seat like a drawer.
 // So hoods get their own fit, used only by hood_lid(): HOOD_FIT = how far the ring presses into the lip's vertical face
-// on the straight walls (as FIT; 0 = just touching, negative = a gap). 0.00 for now, until the hood fit test settles it.
-HOOD_FIT = 0.0;
+// on the straight walls (as FIT; 0 = just touching, negative = a gap). -0.05, a 0.05 gap: the best in the hood fit test (Reza 2026-12-08).
+HOOD_FIT = -0.05;
 HOOD_RIN = RING_IN;    // the ring's inner face under a hood; less (2.9) = a thinner skirt that flexes
 HOLE_IN = 4.8;         // hole edge from the outer edge (the ring's inner face is at 3.6; the 0.6 chamfer stays clear of it)
 $fn = 48;
