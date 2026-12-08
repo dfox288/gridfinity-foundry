@@ -40,6 +40,9 @@ import type { InvRow } from "../lib/inventory";
 import { lidFile, lidLines, lidRise, SEAT, type Lid } from "../lib/lids";
 import { LidPicker } from "./LidPicker";
 import { cellBinEntry } from "../lib/cells";
+import { pocketBinEntry } from "../lib/pockets";
+import { BinProposer } from "./BinProposer";
+import type { Proposal } from "../lib/proposer";
 
 const FLAT_LID_MSG = "A flat lid carries no bin: only a stacking lid or hood does (change the lid in the bin card)";
 
@@ -55,7 +58,7 @@ export function LayoutTab() {
     const m = new Map(library.map((b) => [b.file, b]));
     for (const b of [...layout.bins, ...drawers.flatMap((d) => d.layout.bins)])
       if (!m.has(b.file)) {
-        const e = cellBinEntry(b.file);
+        const e = cellBinEntry(b.file) ?? pocketBinEntry(b.file);
         if (e) m.set(b.file, e);
       }
     return m;
@@ -282,6 +285,28 @@ export function LayoutTab() {
     loadProject({ ...pr, active: pr.drawers.length - 1 });
     toast(t("{n} bins placed", { n: placed.length }));
     return left;
+  };
+
+  // a bin proposal (BinProposer): its bins packed into the free cells of this drawer (one undo step), labelled, with
+  // their lids; a divided bin's dividers go to the print list
+  const placeProposal = (p: Proposal, label: string) => {
+    const file = p.files[0].file;
+    const info = lib.get(file) ?? cellBinEntry(file) ?? pocketBinEntry(file);
+    if (!info) return toast(t("There is no bin of that size"));
+    if (!library.some((b) => b.file === file)) set({ bins: [...useStore.getState().bins, info] });
+    const taken = layout.bins.filter((b) => layerOf(b) === 0).flatMap((b) => {
+      const i = lib.get(b.file);
+      if (!i) return [];
+      const [w, d] = fp(i, b.rot);
+      return [{ x: b.x, y: b.y, w, d }];
+    });
+    const res = pack(g.cellsX, g.cellsY, taken, Array.from({ length: p.bins }, () => ({ w: info.w, d: info.d })));
+    const lid: Lid | undefined = p.hood ? { style: "flat", hood: p.hood } : p.lid ? { style: "flat" } : undefined;
+    const placed = res.placed.map((q) => ({ id: newId(), file, x: q.x, y: q.y, rot: q.rot, label: label || undefined, ...(lid ? { lid } : {}) }));
+    if (placed.length) editBins((bs) => [...bs, ...placed]);
+    const div = p.files.find((f) => f.file.startsWith("dividers/"));
+    if (div && placed.length) setParts(addPart(parts, div.file, div.count));
+    toast(res.left.length ? t("{n} bins placed, {m} did not fit in this drawer", { n: placed.length, m: res.left.length }) : t("{n} bins placed", { n: placed.length }));
   };
 
   // the camera onto one bin (double-click, F), keeping the current viewing direction
@@ -809,6 +834,10 @@ export function LayoutTab() {
         <div className="card">
           <h3>{t("From your inventory")}</h3>
           <Inventory onPlace={placeInventory} onNewDrawer={inventoryDrawer} />
+        </div>
+        <div className="card">
+          <h3>{t("Bins for your things")}</h3>
+          <BinProposer onPlace={placeProposal} />
         </div>
         <div className="card">
           <h3>{t("Lids, dividers & labels")}</h3>

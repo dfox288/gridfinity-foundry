@@ -42,6 +42,15 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   marks the bins with a lid (a hood with its height), and hood lids of any height are loose parts too.
 - **Batteries**: bins for AA cells (16 or 22), AAA cells (16 or 25) and for coin cells (CR2032/2025/2016, LR44), the cells standing in
   pockets in a solid 3U bin; each is placed with the hood lid that covers its cells.
+- **Bins for your things**: type what you want to store with its size ("bar magnet 65x10x2 x12", "disc magnet d8x3
+  x100", words flat, stand, lid, precious; German words too) and get ranked bins the app can make: plain bins (the pose,
+  rows, layers, headroom), cell bins with a hood for long or round things, a divided bin for several small things, and
+  pocket bins (one fitted pocket per thing, with finger notches) for precious things. "Place" puts them into the drawer,
+  labelled and with their lids. The rules run in the browser (`web/src/lib/proposer.ts`, a port of makerlab's
+  `bin_proposer.py`; reading sizes from Homebox stays in that local tool).
+- **Photo trace**: photograph a thing on a white A4 sheet; the page finds the sheet and the thing's outline in the
+  browser (OpenCV.js, loaded only when the trace opens) and hands its size to the proposer (a rectangular pocket round
+  the outline). The traced outline downloads as JSON and SVG; shaped pockets from it are not made by the app yet.
 - **Filament estimate**: grams per line of the print list and the total in grams and metres, from the solid volume of
   each part (infill makes the real amount somewhat lower).
 - **Drawer map**: a printable top view of each drawer (A4, one page each) with every bin's label, to stick inside the
@@ -127,6 +136,13 @@ get the per-plate download, without settings.
   (`docker compose up -d --build`; `E2E_URL` for another address; `npx playwright install chromium` once).
 - Server tests: `python3 -m unittest discover -s server -p 'test_*.py'` (baseplate pieces in the 3MF: one closed
   body each, no non-manifold edge; the GridFlock part needs OpenSCAD and `GRIDFLOCK_DIR`, else it is skipped).
+- Photo trace: OpenCV.js is not in git (10 MB): `sh web/scripts/fetch-opencv.sh` once for `pnpm dev`; the Docker build
+  fetches the same file (sha256-checked) to `/vendor/opencv-4.10.0.js`. It needs `'unsafe-eval'` and
+  `'wasm-unsafe-eval'` in `script-src` (and `data:` in `connect-src`) if a Content-Security-Policy is ever set in front.
+- Pocket bins: `pockets/print-pocket-bin-<l>x<w>x<h>-<w>x<d>x<u>.stl` (or `d<D>x<h>`), `server/pocket_bin.py` +
+  `generator/scad/pocket_bin.scad`, rendered on demand like the cell bins (a GET under `/files/bins/`).
+- `web/src/lib/cellLayout.ts` is a port of `server/cell_layout.py` for the proposer; `cellLayout.test.ts` checks it
+  against the server's answers (`web/scripts/cell_fixtures.py` writes the fixtures).
 - In the browser console, `studio` is the store and `foundryControls` the camera controls.
 
 ## Credits and licence

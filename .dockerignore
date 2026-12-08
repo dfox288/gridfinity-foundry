@@ -5,3 +5,4 @@ presets
 uploads
 out
 compose.override.yaml
+web/public/vendor

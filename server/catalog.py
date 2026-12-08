@@ -18,6 +18,9 @@ height over the lip, for what sticks out of a bin (the battery and coin cell bin
                                                              pockets from server/cell_layout.py, cut by
                                                              generator/scad/battery_bin.scad into a solid-foot cup
                                                              (cells_info() says how many fit and which hood it needs)
+      pockets/print-pocket-bin-<shape>-<w>x<d>x<h>.stl     a pocket bin: one fitted pocket per thing with finger notches
+                                                             (server/pocket_bin.py, generator/scad/pocket_bin.scad, the
+                                                             battery bins' cup); <shape> = <l>x<w>x<h> or d<diameter>x<h>
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -27,6 +30,7 @@ import json, os, re, subprocess, threading
 from pathlib import Path
 
 import cell_layout
+import pocket_bin
 
 GEN = Path(os.environ.get("GENERATOR_DIR", "/app/generator")).resolve()
 GFX = Path(os.environ.get("GFX_DIR", "/opt/gfx")).resolve()
@@ -50,6 +54,7 @@ LID_FIT = 0.10   # the friction fit that held best in the test prints
 HOOD_FIT = -0.05
 HOOD_SEAT = f"seat-{HOOD_FIT:.2f}"
 CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+POCKET = re.compile(r"pockets/print-pocket-bin-(?P<shape>d?[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
@@ -108,6 +113,22 @@ def cells_info(cell, w, d, u):
     return {**lay, "file": cell_file(tuple(lay["cell"]), w, d, u) if lay["count"] else None}
 
 
+def pocket_info(shape, w, d, u):
+    """the plan of a pocket bin (pocket_bin.plan) with its footprint and height, or None for what cannot be made"""
+    sh = pocket_bin.shape(shape)
+    try:
+        name = f"{w}x{d}x{u}"
+        w, d, u = float(w), float(d), int(u)
+    except ValueError:
+        return None
+    if not sh or (w, d) not in PRESETS or u not in HEIGHTS or name != f"{w:g}x{d:g}x{u}":   # one name per bin
+        return None
+    l, wd, h, rnd = sh
+    if not pocket_bin.fits(l, wd, h, w, d, u):
+        return None
+    return {**pocket_bin.plan(l, wd, h, rnd, w, d, u), "w": w, "d": d, "u": u}
+
+
 def _lock(key):
     with _locks_lock:
         return _locks.setdefault(key, threading.Lock())
@@ -155,7 +176,7 @@ def rendered(rel, root):
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
     if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)
-            or CELLBIN.fullmatch(rel)):
+            or CELLBIN.fullmatch(rel) or POCKET.fullmatch(rel)):
         return None
     return _cached(rel, root).exists()
 
@@ -203,6 +224,14 @@ def path(rel, root, openscad):
             return None
         def make(out):
             _render_cells(openscad, root, info, out)
+    elif (m := POCKET.fullmatch(rel)):
+        info = pocket_info(m["shape"], m["w"], m["d"], m["h"])
+        if not info:
+            return None
+        def make(out):
+            w, d, u = info["w"], info["d"], info["u"]
+            _render(openscad, ["-D", f'bin="{_cup(openscad, root, w, d, u)}"', "-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}",
+                               "-D", f"height={u}", *pocket_bin.scad_args(info), "scad/pocket_bin.scad"], out, GEN)
     else:
         return None
     out = _cached(rel, root)

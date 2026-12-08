@@ -29,6 +29,14 @@ ARG GFX_REF=94d5a3e
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN git clone https://github.com/ostat/gridfinity_extended_openscad /gfx && cd /gfx && git checkout "$GFX_REF" && rm -rf .git
 
+FROM --platform=$BUILDPLATFORM debian:trixie-slim AS opencv
+# OpenCV.js (Apache-2.0) for the photo trace, served as /vendor/opencv-4.10.0.js and loaded only when the trace opens;
+# the same file as web/scripts/fetch-opencv.sh fetches for `pnpm dev`
+ARG OPENCV_JS=https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js
+ARG OPENCV_SHA256=19b46167b59efbef9cc3836264b0b657110833e4b1df84282004b8b3141c048d
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /opencv.js "$OPENCV_JS" && echo "$OPENCV_SHA256  /opencv.js" | sha256sum -c -
+
 FROM openscad/openscad:trixie.2026-10-26
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY server/ /app/server/
@@ -40,6 +48,7 @@ COPY --from=gridflock /gridflock /opt/gridflock
 # GridFlock's build turns puzzle.svg into paths/puzzle.scad with svgelements; server/svg_paths.py does the same without it
 RUN mkdir -p /opt/gridflock/paths && python3 /app/server/svg_paths.py /opt/gridflock/puzzle.svg /opt/gridflock/paths/puzzle.scad
 COPY --from=web /web/dist /app/web
+COPY --from=opencv /opencv.js /app/web/vendor/opencv-4.10.0.js
 COPY --from=bbl /bbl-profiles /opt/bbl-profiles
 COPY library/ /app/library/
 # the build context may carry owner-only file modes (umask 077); the server runs as the host user
