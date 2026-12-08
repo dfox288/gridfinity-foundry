@@ -34,7 +34,7 @@ PLATE = style == "flat" ? 1.6 : 1.2;   // lid plate (flat: 1.6, so 0.5 stays ove
 RING_IN = 3.6;         // ring inner face (u)
 PRY_H = 0.6;           // pry notch height at the edge
 grip = "hole";         // "hole": a fingertip hole in the front right corner (lift it without a fingernail); "notch": the pry notch only
-// Hood lid: the same seat as the universal lid (ring_all, FIT 0.10, lead-in), with a hood over whatever sticks out of the
+// Hood lid: the same seat as the universal lid (ring_all, lead-in) but its own fit HOOD_FIT (0: just touching), with a hood over whatever sticks out of the
 // bin (battery cells, coin cells). hood_h = inner clearance from the lip top (z 0) to the hood's ceiling, in mm; hood_u > 0
 // sets it in Gridfinity units (hood_h = 7 * hood_u). The outer face is the bin's outline (it never reaches over a
 // neighbour), wall HOOD_W above a 45 deg step from the ring's inner face (RING_IN), so anything inside the bin must stay
@@ -53,6 +53,12 @@ finger = true;         // hood: a finger recess in the front wall, so a tight ho
 FINGER_W = 20;
 FINGER_D = 2.4;
 FINGER_Z = 7;          // ledge height over the lip top (lowered on short hoods)
+// Hood seat: with the flat lids' FIT 0.10 the hoods were far too tight (pliers). A flat lid peels off corner by corner
+// (its plate bends); a hood is a stiff box that must come off straight and wedges in the 2.95 deep seat like a drawer.
+// So hoods get their own fit, used only by hood_lid(): HOOD_FIT = how far the ring presses into the lip's vertical face
+// on the straight walls (as FIT; 0 = just touching, negative = a gap). 0.00 for now, until the hood fit test settles it.
+HOOD_FIT = 0.0;
+HOOD_RIN = RING_IN;    // the ring's inner face under a hood; less (2.9) = a thinner skirt that flexes
 HOLE_IN = 4.8;         // hole edge from the outer edge (the ring's inner face is at 3.6; the 0.6 chamfer stays clear of it)
 $fn = 48;
 
@@ -78,7 +84,7 @@ P_PLAIN = concat(PL_TOP, [[2.75, PL_BZ[0] + (2.75 - PL_BEAD) - 0.01]]);
 P_BEAD = concat(PL_TOP, [[PL_BEAD, PL_BZ[0]], [PL_BEAD, PL_BZ[1]], [RING_IN - 0.3, PL_BZ[1] - (RING_IN - 0.3 - PL_BEAD)]]);
 P_SHORT = [[TOPU, 0.01], [TOPU, -2.85], [2.6, -3.39], [2.6, -3.4]];  // plain, at the back: over a click label shelf
 BOTTOM = bin_type == "universal" ? -2.95 : bin_type == "groove" ? -3.85 : PL_BZ[1] - (RING_IN - 0.3 - PL_BEAD);
-module ring(p) { difference() { profile_solid(p); translate([0, 0, -20]) linear_extrude(21) at(RING_IN); } }
+module ring(p, rin = RING_IN) { difference() { profile_solid(p); translate([0, 0, -20]) linear_extrude(21) at(rin); } }
 
 // where the bead goes: the straight walls, not the corners; plain bins also not over the joints (ribs, dividers) and
 // not at the back (the click bin's label shelf: the ring is short there)
@@ -88,13 +94,13 @@ module straight() {
   translate([-W / 2 - 1, -D / 2 + R + 1, -20]) cube([W + 2, D - 2 * R - 2, 20]);
 }
 module back() { translate([-W, D / 2 - 16, -20]) cube([2 * W, 17, 20]); }
-U_IN = 1.91 - FIT;
-P_U = [[U_IN, 0.01], [U_IN, -2.55], [U_IN + 0.4, -2.95]];                 // 0.4 lead-in at the bottom
-module ring_all() {
+function p_u(fit) = [[1.91 - fit, 0.01], [1.91 - fit, -2.55], [1.91 - fit + 0.4, -2.95]];   // 0.4 lead-in at the bottom
+// fit, rin: the hood lids pass HOOD_FIT and HOOD_RIN (universal only); every flat or stacking lid uses FIT and RING_IN
+module ring_all(fit = FIT, rin = RING_IN) {
   if (bin_type == "universal") {
-    intersection() { ring([[TOPU, 0.01], [TOPU, -2.95]]); translate([-W, -D, -20]) cube([2 * W, 2 * D, 21]); }
-    intersection() {
-      ring(P_U);
+    intersection() { ring([[TOPU, 0.01], [TOPU, -2.95]], rin); translate([-W, -D, -20]) cube([2 * W, 2 * D, 21]); }
+    if (fit > -CLR) intersection() {
+      ring(p_u(fit), rin);
       difference() { straight(); for (x = joints()) translate([x - 3, -D, -21]) cube([6, 2 * D, 22]); }
     }
   } else if (bin_type == "groove") {
@@ -199,7 +205,7 @@ module finger_cut() {    // open at the bottom, ends rounded seen from the front
     }
 }
 module lid() { union() { top(); ring_all(); } }
-module hood_lid() { difference() { union() { hood(); ring_all(); if (finger) finger_back(); } if (finger) finger_cut(); } }
+module hood_lid() { difference() { union() { hood(); ring_all(HOOD_FIT, HOOD_RIN); if (finger) finger_back(); } if (finger) finger_cut(); } }
 if (hood_h > 0 || hood_u > 0) {
   if (orient == "seated") hood_lid();
   if (orient == "print") {

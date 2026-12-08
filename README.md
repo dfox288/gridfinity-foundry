@@ -97,8 +97,9 @@ Dividers fit both. The labels in `library/labels/`: flex labels for the groove b
 glue labels for plain light bins, all tested; the corner labels with a tab divider are still being tested.
 
 Lids (`generator/scad/click_lid.scad`) are made on demand too: one friction lid per footprint that fits every bin of it
-(a ring pressed 0.1 mm into the lip), and hood lids with the same seat and a hood 2 to 120 mm high over the lip. Every
-hood has a finger recess in the middle of its front wall (20 mm wide, 2.4 mm deep, open at the bottom), so a tight hood
+(a ring pressed 0.1 mm into the lip), and hood lids with the same seat and a hood 2 to 120 mm high over the lip. A hood
+is a stiff box that cannot peel off like a flat lid, so its ring only touches the lip (HOOD_FIT 0.00, not pressed in;
+Reza 2026-12-08: the hoods with 0.1 needed pliers). Every hood has a finger recess in the middle of its front wall (20 mm wide, 2.4 mm deep, open at the bottom), so a tight hood
 lifts off easily.
 
 The battery and coin cell bins are ready-made files in `library/cells/` (listed in `cells.json` with the hood height

@@ -11,7 +11,8 @@ height over the lip, for what sticks out of a bin (the battery and coin cell bin
       labels/flex/print-divider-tab-<d>x<h>.stl
       lids/print-lid-<w>x<d>-<style>.stl                    (flat, stacking; generator/scad/click_lid.scad, friction fit 0.10)
       lids/hood/print-hood-lid-<w>x<d>-<h>mm-<style>.stl    (the same with hood_h = h: the clearance over the bin's lip top
-                                                             in mm, HOOD_MIN to HOOD_MAX, 0.1 steps, written as %g)
+                                                             in mm, HOOD_MIN to HOOD_MAX, 0.1 steps, written as %g; seat
+                                                             HOOD_FIT 0.00, the ring just touches the lip; cached per seat)
       batteries/print-cell-bin-<cell>-<w>x<d>x<h>.stl      a battery bin for any cell: <cell> = <diameter>x<length> (round)
                                                              or <width>x<depth>x<height> (a block, e.g. 9 V), as %g;
                                                              pockets from server/cell_layout.py, cut by
@@ -43,6 +44,11 @@ TAB = re.compile(r"labels/flex/print-divider-tab-(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 LID = re.compile(r"lids/print-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<style>flat|stacking)\.stl")
 HOOD = re.compile(r"lids/hood/print-hood-lid-(?P<w>[\d.]+)x(?P<d>[\d.]+)-(?P<h>\d+(?:\.\d)?)mm-(?P<style>flat|stacking)\.stl")
 LID_FIT = 0.10   # the friction fit that held best in the test prints
+# Hood lids (Reza 2026-12-08, Q18428 b): with LID_FIT they were far too tight (a stiff box cannot peel off like a flat lid),
+# so the hood's ring just touches the lip. Rendered hoods are cached under a folder named after it (_cached), so a new
+# seat never serves an old file.
+HOOD_FIT = 0.00
+HOOD_SEAT = f"seat-{HOOD_FIT:.2f}"
 CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
@@ -137,6 +143,13 @@ def _base(openscad, root, system, w, d, h):
     return out
 
 
+def _cached(rel, root):
+    """where a catalog file lives in the cache: hoods under their seat (the URL name stays the same)"""
+    if HOOD.fullmatch(rel):
+        return root / "lids" / "hood" / HOOD_SEAT / rel[len("lids/hood/"):]
+    return root / rel
+
+
 def rendered(rel, root):
     """True if a catalog name is already in the cache under root, False if it would have to be rendered, None if rel is
     not a catalog name at all"""
@@ -144,7 +157,7 @@ def rendered(rel, root):
     if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)
             or CELLBIN.fullmatch(rel)):
         return None
-    return (root / rel).exists()
+    return _cached(rel, root).exists()
 
 
 def path(rel, root, openscad):
@@ -179,7 +192,8 @@ def path(rel, root, openscad):
             return None
         def make(out):
             _render(openscad, ["-D", f"cells_x={w:g}", "-D", f"cells_y={d:g}", "-D", 'bin_type="universal"', "-D", f"FIT={LID_FIT}",
-                               "-D", f'style="{style}"', "-D", f"hood_h={h:g}", "scad/click_lid.scad"], out, GEN)
+                               "-D", f"HOOD_FIT={HOOD_FIT}", "-D", f'style="{style}"', "-D", f"hood_h={h:g}",
+                               "scad/click_lid.scad"], out, GEN)
     elif (m := CELLBIN.fullmatch(rel)):
         try:
             info = cells_info(m["cell"], m["w"], m["d"], m["h"])
@@ -191,7 +205,7 @@ def path(rel, root, openscad):
             _render_cells(openscad, root, info, out)
     else:
         return None
-    out = root / rel
+    out = _cached(rel, root)
     with _lock(out):
         if not out.exists():
             make(out)
