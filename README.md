@@ -124,6 +124,8 @@ get the per-plate download, without settings.
 - Tests: `pnpm test` runs the unit tests (vitest, `src/**/*.test.ts`: placement, fill, grid, filament); the Docker
   build runs them too. `pnpm e2e` runs the browser checks in `e2e/` (Playwright) against a running app
   (`docker compose up -d --build`; `E2E_URL` for another address; `npx playwright install chromium` once).
+- Server tests: `python3 -m unittest discover -s server -p 'test_*.py'` (baseplate pieces in the 3MF: one closed
+  body each, no non-manifold edge; the GridFlock part needs OpenSCAD and `GRIDFLOCK_DIR`, else it is skipped).
 - In the browser console, `studio` is the store and `foundryControls` the camera controls.
 
 ## Credits and licence

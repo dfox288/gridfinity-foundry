@@ -99,6 +99,7 @@ def may_change(user, owner):
     return user is None or user.lower() in ADMINS or (owner or "").lower() == user.lower()
 JOBS = threading.Semaphore(int(os.environ.get("RENDER_JOBS", str(os.cpu_count() or 2))))
 CACHE_MAX = 400              # plate STLs kept in DATA/cache
+CACHE_ASCII_MAX = 20         # full-precision plate STLs for the 3MF export (about 5x the size)
 KINDS = ("plate", "layout")
 # print-bin-<system>_<kind>-<w>x<d>x<h>.stl, print-divider-<d>x<h>.stl (gridfinity-bins/scripts/gen_bins.py)
 BIN_NAME = re.compile(r"print-bin-(?P<system>[a-z]+)_(?P<kind>[a-z]+)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl$")
@@ -161,20 +162,28 @@ def plate_args(params):
     return args
 
 
-def render_plate(params):
+def render_plate(params, fmt="binstl"):
+    """the plate as an STL file in the cache, and whether it was there already. binstl (float32) for the preview and
+    the zip; asciistl (full precision) for the 3MF, where it is split into pieces: float32 merges vertices a few
+    microns apart at the puzzle joints, which leaves zero-thickness sheets and non-manifold edges (print sweep
+    2026-12-08)."""
+    if fmt not in ("binstl", "asciistl"):
+        raise ValueError(f"unknown plate format {fmt}")
     args = plate_args(params)
     key = hashlib.sha256(json.dumps(args).encode()).hexdigest()[:24]
     cache = CACHE
     cache.mkdir(parents=True, exist_ok=True)
-    out = cache / f"{key}.stl"
+    out = cache / (f"{key}.stl" if fmt == "binstl" else f"{key}.ascii.stl")
     if out.exists():
         out.touch()
         return out, True
     tmp = cache / f"{key}.{threading.get_ident()}.tmp.stl"
-    openscad(["--export-format", "binstl", *args, "-o", str(tmp), "gridflock.scad"])
+    openscad(["--export-format", fmt, *args, "-o", str(tmp), "gridflock.scad"])
     tmp.replace(out)
-    files = sorted(cache.glob("*.stl"), key=lambda f: f.stat().st_mtime)
-    for f in files[:-CACHE_MAX]:
+    ascii_ = out.name.endswith(".ascii.stl")
+    files = sorted((f for f in cache.glob("*.stl") if f.name.endswith(".ascii.stl") == ascii_ and ".tmp." not in f.name),
+                   key=lambda f: f.stat().st_mtime)
+    for f in files[:-(CACHE_ASCII_MAX if ascii_ else CACHE_MAX)]:
         f.unlink(missing_ok=True)
     return out, False
 
@@ -353,8 +362,8 @@ def build_bambu(req):
         g["parts"] += [(f"label {text}", *bambu3mf.read_stl(f.read_bytes()))] * int(lb.get("count", 1))
     # one baseplate ("plate") or several, one per drawer ("plates", each with a label)
     for pl in ([req["plate"]] if req.get("plate") else []) + list(req.get("plates") or []):
-        plate, _ = render_plate(pl.get("params", {}))
-        pieces = bambu3mf.split_parts(*bambu3mf.read_stl(plate.read_bytes()))
+        plate, _ = render_plate(pl.get("params", {}), "asciistl")
+        pieces = bambu3mf.split_parts(*bambu3mf.read_stl(plate.read_bytes(), decimals=4))
         label = f"baseplate {pl['label']}" if pl.get("label") else "baseplate"
         g = group(pl.get("filament") or "PLA Basic · Gray", pl.get("color") or "#8E9089", label)
         g["parts"] += [(f"{label} piece {i + 1}", v, fc) for i, (v, fc) in enumerate(pieces)]

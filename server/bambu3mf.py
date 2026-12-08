@@ -31,8 +31,12 @@ CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8"?>
 REL = "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
 
 
-def read_stl(data: bytes):
-    """binary (or ASCII) STL -> (vertices [(x, y, z)], triangles [(a, b, c)]) with shared vertices"""
+def read_stl(data: bytes, decimals=5):
+    """binary (or ASCII) STL -> (vertices [(x, y, z)], triangles [(a, b, c)]) with shared vertices.
+
+    Vertices are welded after rounding to `decimals` places (the baseplate: 4, from a full-precision ASCII STL, so
+    that no two vertices are closer than float32 can tell apart). Zero-thickness sheets (two faces on the same three
+    vertices, facing opposite ways) are dropped: see drop_sheets."""
     tris = []
     n = struct.unpack_from("<I", data, 80)[0] if len(data) >= 84 else 0
     if data[:5] == b"solid" and 84 + 50 * n != len(data):
@@ -46,14 +50,42 @@ def read_stl(data: bytes):
     for t in tris:
         face = []
         for p in t:
-            k = (round(p[0], 5), round(p[1], 5), round(p[2], 5))
+            k = (round(p[0], decimals), round(p[1], decimals), round(p[2], decimals))
             if k not in index:
                 index[k] = len(verts)
                 verts.append(k)
             face.append(index[k])
         if face[0] != face[1] and face[1] != face[2] and face[0] != face[2]:
             faces.append(tuple(face))
-    return verts, faces
+    return verts, drop_sheets(faces)
+
+
+def drop_sheets(faces):
+    """faces without zero-thickness sheets: faces on the same three vertices cancel out pairwise when they face
+    opposite ways (at most one is kept, facing the way most of them did). GridFlock's puzzle joints leave walls and
+    gaps a few microns wide; once the vertices are welded both sides of such a wall share their vertices and become
+    a back-to-back pair, a sheet that is not part of the solid but keeps its edges non-manifold and, in split_parts,
+    glues loose slivers to the piece (docs: makerlab print sweep 2026-12-08)."""
+    def canon(f):   # the same triangle with its lowest vertex first; the orientation decides the order of the rest
+        i = f.index(min(f))
+        return f[i:] + f[:i]
+
+    net = {}
+    for f in faces:
+        c = canon(f)
+        key = (c[0],) + tuple(sorted(c[1:]))
+        net[key] = net.get(key, 0) + (1 if c[1] < c[2] else -1)
+    out, seen = [], set()
+    for f in faces:
+        c = canon(f)
+        key = (c[0],) + tuple(sorted(c[1:]))
+        if key in seen:
+            continue
+        n = net[key]
+        if n and (n > 0) == (c[1] < c[2]):
+            out.append(f)
+            seen.add(key)
+    return out
 
 
 def split_parts(verts, faces, min_size=1.0):
@@ -263,7 +295,9 @@ def object_model(sub, verts, faces):
     out = [f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {NS}>\n'
            f' <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'
            f'  <object id="{sub}" p:UUID="{uuid.uuid4()}" type="model">\n   <mesh>\n    <vertices>\n']
-    out += [f'     <vertex x="{x:g}" y="{y:g}" z="{z:g}"/>\n' for x, y, z in verts]
+    # repr: the shortest text that reads back as the same float, so vertices welded in read_stl stay apart (":g" kept
+    # 6 digits, 0.001 mm at 100 mm and more, and merged vertices of the puzzle joints into sheets again)
+    out += [f'     <vertex x="{float(x)!r}" y="{float(y)!r}" z="{float(z)!r}"/>\n' for x, y, z in verts]
     out.append("    </vertices>\n    <triangles>\n")
     out += [f'     <triangle v1="{a}" v2="{b}" v3="{c}"/>\n' for a, b, c in faces]
     out.append("    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>\n")
