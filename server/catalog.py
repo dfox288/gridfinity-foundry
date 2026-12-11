@@ -214,12 +214,20 @@ def _lock(key):
 
 
 def _prune(root):
-    files = sorted((f for f in root.rglob("*.stl")), key=lambda f: f.stat().st_atime)
-    total = sum(f.stat().st_size for f in files)
-    for f in files:
+    # a file can vanish between rglob and stat (another prune, a test tidying up): skip it instead of failing
+    files = []
+    for f in root.rglob("*.stl"):
+        try:
+            st = f.stat()
+        except FileNotFoundError:
+            continue
+        files.append((st.st_atime, st.st_size, f))
+    files.sort(key=lambda t: t[0])
+    total = sum(size for _, size, _ in files)
+    for _, size, f in files:
         if total <= CACHE_MAX:
             break
-        total -= f.stat().st_size
+        total -= size
         f.unlink(missing_ok=True)
 
 
