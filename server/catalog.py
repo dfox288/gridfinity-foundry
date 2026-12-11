@@ -60,7 +60,9 @@ POCKET = re.compile(r"pockets/print-pocket-bin-(?P<shape>d?[\d.]+x[\d.]+(?:x[\d.
 POCKET_REV = "notch-2"   # the cache folder of the box pocket bins: a new one when their geometry changes
 SHAPED = re.compile(r"pockets/print-shaped-bin-(?P<id>[0-9a-f]{12})-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 SHAPES = Path(os.environ.get("SHAPES_DIR", "/data/presets/shapes"))   # app.py sets it (DATA/presets/shapes)
-SHAPES_MAX = 5000   # outlines kept; the oldest (by last use) go first
+SHAPES_MAX = 5000   # outlines kept; the oldest (by last use) go first, never one a saved layout uses (shape_refs)
+SHAPED_ID = re.compile(r"print-shaped-bin-([0-9a-f]{12})-")
+REF_DIRS = []       # folders of saved layout presets (app.py: DATA/presets/layout)
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
@@ -135,6 +137,18 @@ def pocket_info(shape, w, d, u):
     return {**pocket_bin.plan(l, wd, h, rnd, w, d, u), "w": w, "d": d, "u": u}
 
 
+def shape_refs():
+    """the shape ids that saved layout presets use (REF_DIRS, set by app.py): never evicted"""
+    out = set()
+    for d in REF_DIRS:
+        for f in Path(d).glob("*.json"):
+            try:
+                out.update(SHAPED_ID.findall(f.read_text()))
+            except OSError:
+                pass
+    return out
+
+
 def _write_shape(f, rec):
     SHAPES.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{threading.get_ident()}.tmp")
@@ -144,7 +158,8 @@ def _write_shape(f, rec):
 
 def save_shape(outline, h, name=""):
     """keep a traced outline for shaped pocket bins (pocket_bin.make_shape) and return its record as kept: a shape kept
-    already keeps its record (a name is only filled in when it had none)"""
+    already keeps its record (a name is only filled in when it had none). Over SHAPES_MAX the least used go, but never
+    one a saved layout preset uses."""
     rec = pocket_bin.make_shape(outline, h, name)
     f = SHAPES / f"{rec['id']}.json"
     if f.exists():
@@ -157,8 +172,15 @@ def save_shape(outline, h, name=""):
         return old
     _write_shape(f, rec)
     old = sorted(SHAPES.glob("*.json"), key=lambda x: x.stat().st_mtime)
-    for x in old[:max(0, len(old) - SHAPES_MAX)]:
-        x.unlink(missing_ok=True)
+    excess = len(old) - SHAPES_MAX
+    if excess > 0:
+        keep = shape_refs() | {rec["id"]}
+        for x in old:
+            if excess <= 0:
+                break
+            if x.stem not in keep:
+                x.unlink(missing_ok=True)
+                excess -= 1
     return rec
 
 
@@ -283,6 +305,12 @@ def path(rel, root, openscad):
         def make(out):
             _render_cells(openscad, root, info, out)
     elif (m := POCKET.fullmatch(rel)) or (m := SHAPED.fullmatch(rel)):
+        if "id" in m.groupdict():
+            if (rec_f := SHAPES / f"{m['id']}.json").exists():
+                os.utime(rec_f)   # last use
+            if (out := _cached(rel, root)).exists():   # rendered already: served even if its record has gone
+                os.utime(out)
+                return out
         info = pocket_info(m["shape"], m["w"], m["d"], m["h"]) if "shape" in m.groupdict() else shaped_info(m["id"], m["w"], m["d"], m["h"])
         if not info:
             return None

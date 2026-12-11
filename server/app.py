@@ -71,6 +71,7 @@ LEGAL = Path(os.environ.get("LEGAL_DIR", str(DATA / "legal"))).resolve()   # imp
 LEGAL_PAGES = ("imprint", "privacy")
 # traced outlines (shaped pocket bins), next to the presets: that folder is the one a deploy keeps (a volume)
 catalog.SHAPES = Path(os.environ.get("SHAPES_DIR", str(DATA / "presets" / "shapes"))).resolve()
+catalog.REF_DIRS = [DATA / "presets" / "layout"]   # shapes a saved layout uses are never evicted
 UPLOADS = Path(os.environ.get("UPLOADS_DIR", str(DATA / "uploads"))).resolve()   # bins uploaded by users (server/uploads.py)
 OPENSCAD = os.environ.get("OPENSCAD", "openscad")
 PORT = int(os.environ.get("PORT", "8080"))

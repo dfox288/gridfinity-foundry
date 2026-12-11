@@ -4,7 +4,7 @@ kept, turned and centred, its pockets laid out, and one render through catalog.p
 Run: python3 -m unittest discover -s server -p 'test_*.py'
 The render needs OpenSCAD and Gridfinity Extended (GFX_DIR); without them it is skipped.
 """
-import math, os, shutil, struct, subprocess, sys, tempfile, unittest
+import json, math, os, shutil, struct, subprocess, sys, tempfile, unittest
 from collections import Counter
 from pathlib import Path
 
@@ -121,6 +121,38 @@ class ShapeRecord(unittest.TestCase):
             self.assertEqual(plain["name"], "")
             self.assertEqual(catalog.save_shape(wrench(), 9, "pliers")["name"], "pliers")
             self.assertEqual(catalog.load_shape(plain["id"])["name"], "pliers")
+
+    def test_eviction_spares_saved_layouts(self):
+        with tempfile.TemporaryDirectory() as d:
+            catalog.SHAPES = Path(d) / "shapes"
+            layouts = Path(d) / "layout"
+            layouts.mkdir()
+            old_max, old_refs = catalog.SHAPES_MAX, catalog.REF_DIRS
+            catalog.SHAPES_MAX, catalog.REF_DIRS = 3, [layouts]
+            try:
+                used = catalog.save_shape(wrench(), 5, "used")
+                os.utime(catalog.SHAPES / f"{used['id']}.json", (1, 1))   # the oldest of all
+                (layouts / "Shop.json").write_text(json.dumps({"name": "Shop", "data": {"drawers": [{"layout": {"bins": [
+                    {"file": f"pockets/print-shaped-bin-{used['id']}-4x1x3.stl"}]}}]}}))
+                ids = []
+                for k, h in enumerate((6, 7, 8, 9, 10)):
+                    ids.append(catalog.save_shape(wrench(), h)["id"])
+                    os.utime(catalog.SHAPES / f"{ids[-1]}.json", (10 + k, 10 + k))
+                kept = {f.stem for f in catalog.SHAPES.glob("*.json")}
+                self.assertEqual(len(kept), 3)
+                self.assertIn(used["id"], kept)            # the saved layout's shape stays, oldest or not
+                self.assertEqual(kept - {used["id"]}, set(ids[-2:]))   # the others: the newest
+            finally:
+                catalog.SHAPES_MAX, catalog.REF_DIRS = old_max, old_refs
+
+    def test_rendered_bin_outlives_its_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            catalog.SHAPES = Path(d) / "shapes"
+            rel = "pockets/print-shaped-bin-0123456789ab-4x1x3.stl"
+            f = catalog._cached(rel, Path(d))
+            f.parent.mkdir(parents=True)
+            f.write_bytes(b"solid")
+            self.assertEqual(catalog.path(rel, Path(d), None), f)   # served from the cache, no record needed
 
 
 def openscad(args, cwd):
