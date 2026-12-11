@@ -15,6 +15,7 @@ export function loadBin(file: string): Promise<THREE.BufferGeometry> {
         return r.arrayBuffer();
       })
       .then((b) => geometry(parseStl(b)));
+    p.catch(() => cache.delete(file));   // a miss is asked again next time (a traced shape may be made meanwhile)
     cache.set(file, p);
   }
   return p;

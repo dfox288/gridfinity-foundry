@@ -10,6 +10,8 @@ import { useStore } from "../store";
 import { Select } from "./Select";
 
 const ROUND = "round", BLOCK = "block";
+// the presets' names on the page (server/cell_layout.py PRESETS); the others are their key
+const PRESET_LABEL: Record<string, string> = { "9V": "9 V", SD: "SD card", microSD: "microSD card", bit: "Bit 1/4\" × 25 mm", bit50: "Bit 1/4\" × 50 mm" };
 
 export function CustomCells({ armed, onArm }: { armed: string | null; onArm: (f: string | null) => void }) {
   const t = useT();
@@ -49,7 +51,7 @@ export function CustomCells({ armed, onArm }: { armed: string | null; onArm: (f:
   const lay = res.lay;
   const place = () => {
     if (!lay?.file) return;
-    const entry = cellBinEntry(lay.file, lay, preset)!;
+    const entry = cellBinEntry(lay.file, lay, preset && t(PRESET_LABEL[preset] ?? preset))!;
     const { bins, set } = useStore.getState();
     set({ bins: [...bins.filter((b) => b.file !== entry.file), entry] });
     onArm(armed === entry.file ? null : entry.file);
@@ -67,7 +69,7 @@ export function CustomCells({ armed, onArm }: { armed: string | null; onArm: (f:
           value={kind}
           onChange={pick}
           options={[
-            ...Object.keys(cat?.presets ?? { "18650": [] }).map((k) => ({ value: k, label: k === "9V" ? "9 V" : k })),
+            ...Object.keys(cat?.presets ?? { "18650": [] }).map((k) => ({ value: k, label: t(PRESET_LABEL[k] ?? k) })),
             { value: ROUND, label: t("Round, own size") },
             { value: BLOCK, label: t("Block, own size") },
           ]}

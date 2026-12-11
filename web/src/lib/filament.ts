@@ -58,6 +58,35 @@ export function useVolumes(files: string[]): Map<string, number> {
   return known;
 }
 
+// Print time, rough (2026-12-11): Bambu Studio 2.9.2 slices of makerlab's Gridfinity prints (P1S, 0.4 nozzle, PLA,
+// 0.20 mm, 39 parts, 2026-12-08) took 1.3 to 1.7 min per gram the slicer counts, and the slicer counts about 0.85 of
+// the solid volume's grams for thin-walled parts: about 1.6 min per cm³ of solid volume, plus a few minutes per plate
+// (heating, levelling). Solid things (pocket bins, desk caddies) print faster per cm³ (infill), so this errs long.
+export const MIN_PER_CM3 = 1.6;
+export const PLATE_MIN = 6;
+export const printMinutes = (mm3: number, plates = 1) => (mm3 / 1000) * MIN_PER_CM3 + Math.max(0, plates) * PLATE_MIN;
+
+export function fmtTime(min: number) {
+  const m = Math.round(min);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return h >= 24 ? `${(m / 60).toFixed(0)} h` : r ? `${h} h ${r} min` : `${h} h`;
+}
+
+// filament price per kg (the page keeps it in localStorage), and the money for some grams
+export const DEFAULT_PRICE = 20;
+export function pricePerKg() {
+  try {
+    const v = parseFloat(localStorage.getItem("pricePerKg") ?? "");
+    return v >= 0 && v < 1000 ? v : DEFAULT_PRICE;
+  } catch {
+    return DEFAULT_PRICE;
+  }
+}
+export const cost = (g: number, perKg: number) => (g / 1000) * perKg;
+export const fmtMoney = (v: number, lang: string) =>
+  new Intl.NumberFormat(lang === "de" ? "de-DE" : "en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: v < 100 ? 2 : 0 }).format(v);
+
 export function fmtGrams(g: number) {
   return g >= 1000 ? `${(g / 1000).toFixed(2)} kg` : `${Math.round(g)} g`;
 }

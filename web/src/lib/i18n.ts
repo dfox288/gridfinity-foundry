@@ -7,6 +7,10 @@ export type Lang = "en" | "de";
 const DE: Record<string, string> = {
   // batteries tab: a bin for any cell
   "Custom cells": "Eigene Zellen",
+  "SD card": "SD-Karte",
+  "microSD card": "microSD-Karte",
+  'Bit 1/4" × 25 mm': 'Bit 1/4 Zoll × 25 mm',
+  'Bit 1/4" × 50 mm': 'Bit 1/4 Zoll × 50 mm',
   Cell: "Zelle",
   Footprint: "Grundfläche",
   "Round, own size": "Rund, eigene Größe",
@@ -109,12 +113,18 @@ const DE: Record<string, string> = {
   "No free spot for these bins": "Kein freier Platz für diese Boxen",
   "Added {n} bins (undo takes them back)": "{n} Boxen eingesetzt (Rückgängig nimmt sie zurück)",
   "Filament, about": "Filament, etwa",
+  "Print time, about": "Druckzeit, etwa",
+  "Filament cost at": "Filamentkosten bei",
+  "Price per kg": "Preis pro kg",
+  "Rough: 1.6 min per cm³ and {m} min per plate, from slicer times of earlier Gridfinity prints (P1S, 0.20 mm layers); about {n} plates":
+    "Grob: 1,6 min pro cm³ und {m} min pro Platte, aus Slicer-Zeiten früherer Gridfinity-Drucke (P1S, 0,20 mm Schichten); etwa {n} Platten",
   "From the solid volume of each part; infill makes the real amount somewhat lower": "Aus dem Volumen jedes Teils; durch die Füllung wird es in Wirklichkeit etwas weniger",
   "Copy a link to this project: baseplate, all drawers and bins": "Link auf dieses Projekt kopieren: Grundplatte, alle Schubladen und Kisten",
   "Link copied ({n} characters)": "Link kopiert ({n} Zeichen)",
   "Copy this link": "Diesen Link kopieren",
   "Opened a shared project": "Geteiltes Projekt geöffnet",
   "This share link is broken": "Dieser Link ist beschädigt",
+  "{n} traced shapes could not be made here": "{n} nachgezeichnete Formen konnten hier nicht erstellt werden",
   // presets
   Preset: "Vorlage",
   Unsaved: "Nicht gespeichert",
@@ -375,11 +385,18 @@ const DE: Record<string, string> = {
   "Clearance (mm, each side)": "Spiel (mm, je Seite)",
   "Shadow filter": "Schattenfilter",
   "left: finds pale things; right: ignores darker shadows": "links: findet helle Teile; rechts: übergeht dunklere Schatten",
-  "The pocket bin is made with a rectangular pocket round the outline (shaped pockets: download the outline).":
-    "Die Muldenbox bekommt eine rechteckige Mulde um den Umriss (geformte Mulden: den Umriss herunterladen).",
-  "Propose bins for it": "Boxen dafür vorschlagen",
+  "Shaped pocket: the bin gets pockets in the thing's own outline (orange). Rectangle: a box pocket round it.":
+    "Geformte Mulde: die Box bekommt Mulden in der Form des Teils (orange). Rechteck: eine rechteckige Mulde darum.",
+  "Shaped pocket bin": "Box mit geformter Mulde",
+  "Rectangular pocket": "Rechteckige Mulde",
+  "one pocket per thing in the traced shape ({nx} × {ny} = {n}), with finger notches where it is narrowest":
+    "eine Mulde je Teil in der nachgezeichneten Form ({nx} × {ny} = {n}), mit Griffmulden an der schmalsten Stelle",
+  "“{text}”: a traced shape keeps its size LxWxH as the trace wrote it": "„{text}“: eine nachgezeichnete Form behält ihre Größe LxBxH so, wie die Vorlage sie schrieb",
+  shaped: "geformt",
   "Outline (JSON)": "Umriss (JSON)",
-  "Drawing (SVG)": "Zeichnung (SVG)",
+  "Check on paper, 1:1 (SVG)": "Auf Papier prüfen, 1:1 (SVG)",
+  "100 mm: print at 100 % and measure this bar; then lay the thing on its outline": "100 mm: mit 100 % drucken und diesen Balken messen; dann das Teil auf seinen Umriss legen",
+  "green: the thing, orange: the pocket": "grün: das Teil, orange: die Mulde",
   // lids on bins, hood lids, battery and coin cell bins
   batteries: "Batterien",
   "Batteries and coin cells stand in pockets in a solid 3U bin and stick out to grab. Each comes with a hood lid over them; change the lid in the bin card.":

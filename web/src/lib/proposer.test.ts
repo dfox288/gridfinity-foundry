@@ -12,6 +12,7 @@ const CATALOG = [
   /^lids\/hood\/print-hood-lid-(?<w>[\d.]+)x(?<d>[\d.]+)-(?<h>\d+(?:\.\d)?)mm-(?<style>flat|stacking)\.stl$/,
   /^batteries\/print-cell-bin-(?<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?<w>[\d.]+)x(?<d>[\d.]+)x(?<h>\d+)\.stl$/,
   /^pockets\/print-pocket-bin-(?<shape>d?[\d.]+x[\d.]+(?:x[\d.]+)?)-(?<w>[\d.]+)x(?<d>[\d.]+)x(?<h>\d+)\.stl$/,
+  /^pockets\/print-shaped-bin-(?<id>[0-9a-f]{12})-(?<w>[\d.]+)x(?<d>[\d.]+)x(?<h>\d+)\.stl$/,
 ];
 
 function inCatalog(f: string) {
@@ -135,5 +136,24 @@ describe("bin proposer", () => {
   it("as the Python: the divided bin", () => {
     const p = proposeMixed(fixtures.mixed.things.map(parseThing))!;
     expect([p.w, p.d, p.u, p.files.map((f) => [f.file, f.count])]).toEqual([fixtures.mixed.w, fixtures.mixed.d, fixtures.mixed.u, fixtures.mixed.files]);
+  });
+
+  it("a traced shape kept on the server: a shaped pocket bin, its size as written", () => {
+    // the line the photo trace writes for a wrench (server/test_shaped_bin.py: 142 x 32 box, l and w less the 0.5 play)
+    const t = parseThing("wrench 141.6x31.6x8.0 x2 shape:0123456789ab");
+    expect([t.l, t.w, t.h, t.count, t.shape, t.precious]).toEqual([141.6, 31.6, 8, 2, "0123456789ab", true]);
+    const ps = propose(t, 3);
+    const p = ps[0];
+    expect(p.kind).toBe("pocket-bin");
+    expect(p.isNew).toBe(false);
+    // two in one 4x2 (161.5 x 77.5 inside, 142.1 + 1.2 + 32.1 ... both side by side), 3 units for 8 mm + floors
+    expect(p.files[0].file).toBe("pockets/print-shaped-bin-0123456789ab-4x2x3.stl");
+    expect(inCatalog(p.files[0].file)).toBe(true);
+    expect(words(p)).toContain("traced shape");
+    // the size stays as the trace wrote it (a thin thing is not turned on edge by sorting)
+    expect(parseThing("comb 120x20x25 shape:0123456789ab").h).toBe(25);
+    expect(() => parseThing("comb 20x120x5 shape:0123456789ab")).toThrow();
+    expect(() => parseThing("comb 20x5 shape:0123456789ab")).toThrow();
+    expect(() => parseThing("comb 120x20x5 shape:0123")).toThrow();
   });
 });

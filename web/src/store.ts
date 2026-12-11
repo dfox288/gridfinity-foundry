@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { BinFile, Me, Param, ParamValue, Printer, Provider } from "./api";
 import { settle } from "./lib/placement";
 import type { Lid } from "./lib/lids";
+import { rememberShapes, shapesFor, type ShapeData } from "./lib/shapes";
 
 export type Tab = "plate" | "layout";
 export type ColorMode = "height" | "system" | "custom";
@@ -49,6 +50,7 @@ export interface Project {
   version: 2;
   drawers: Drawer[];
   active: number;
+  shapes?: Record<string, ShapeData>;   // the traced outlines its shaped pocket bins use (lib/shapes.ts), by id
 }
 
 interface Toast {
@@ -183,7 +185,9 @@ export const newId = () => Math.random().toString(36).slice(2, 9);
 // the whole project with the active drawer's current layout in place
 export function project(): Project {
   const s = useStore.getState();
-  return { version: 2, active: s.active, drawers: s.drawers.map((d, i) => (i === s.active ? { ...d, layout: s.layout } : d)) };
+  const drawers = s.drawers.map((d, i) => (i === s.active ? { ...d, layout: s.layout } : d));
+  const shapes = shapesFor({ drawers });
+  return { version: 2, active: s.active, drawers, ...(shapes ? { shapes } : {}) };
 }
 
 // a saved preset or draft: a project, or (older) a single layout
@@ -199,6 +203,7 @@ function layoutOf(l: Partial<Layout>): Layout {
 
 export function toProject(data: unknown): Project {
   const d = data as Partial<Project> & Partial<Layout>;
+  rememberShapes(d?.shapes);   // the outlines it carries: restoreShapes() posts them to a server that lacks them
   if (d && Array.isArray(d.drawers) && d.drawers.length)
     return { version: 2, active: Math.min(d.active ?? 0, d.drawers.length - 1), drawers: d.drawers.map((x) => ({ ...x, layout: layoutOf(x.layout) })) };
   return { version: 2, active: 0, drawers: [{ id: newId(), name: "Drawer 1", layout: layoutOf(d as Layout) }] };

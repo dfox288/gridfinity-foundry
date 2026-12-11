@@ -8,6 +8,13 @@ keeps presets, builds print zips, and serves the web app.
   GET  /api/catalog                    the bins, dividers and tab dividers that can be had (server/catalog.py), compact
   GET  /api/cells?cell=<c>&w=&d=&h=    a battery bin for any cell (server/cell_layout.py): {count, pockets, hood, file, ...};
                                        c = a preset (AA, 18650, 9V, ...), <diameter>x<length> or <width>x<depth>x<height>
+  POST /api/shapes    {outline, h, name}  keep a traced outline (mm, the thing + its clearance) for shaped pocket bins:
+                                       {id, name, h, l, w, outline} (outline turned, long side along x, centred; l, w the
+                                       thing's box for the proposer's line); the bins are pockets/print-shaped-bin-<id>-...
+                      {id, outline, h, name}  bring back a kept record (from a project or share link, made on another
+                                       installation): taken as it is if id matches its outline and height, else 400.
+                                       A write: with USER_HEADER set it needs sign-in, like uploads and presets
+  GET  /api/shapes/<id>                that record
   GET  /api/bins                       the labels, the battery and coin cell bins (system "batteries", ready-made in CELLS_DIR,
                                        listed in its cells.json, each with the hood its cells need) and the uploaded bins
                                        (system "community")
@@ -65,6 +72,9 @@ VOLUME_RENDERS = 4   # new catalog renders one /api/volume request may cause (ea
 GEN_SCAD = Path(os.environ.get("GENERATOR_SCAD", "/app/generator/scad")).resolve()   # flex_label.scad (engraved labels)
 LEGAL = Path(os.environ.get("LEGAL_DIR", str(DATA / "legal"))).resolve()   # imprint.de.md, privacy.en.md, ...
 LEGAL_PAGES = ("imprint", "privacy")
+# traced outlines (shaped pocket bins), next to the presets: that folder is the one a deploy keeps (a volume)
+catalog.SHAPES = Path(os.environ.get("SHAPES_DIR", str(DATA / "presets" / "shapes"))).resolve()
+catalog.REF_DIRS = [DATA / "presets" / "layout"]   # shapes a saved layout uses are never evicted
 UPLOADS = Path(os.environ.get("UPLOADS_DIR", str(DATA / "uploads"))).resolve()   # bins uploaded by users (server/uploads.py)
 OPENSCAD = os.environ.get("OPENSCAD", "openscad")
 PORT = int(os.environ.get("PORT", "8080"))
@@ -431,7 +441,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         try:
             user = self.user()
-            write = method in ("PUT", "DELETE") or (method == "POST" and path == "/api/uploads")
+            write = method in ("PUT", "DELETE") or (method == "POST" and path in ("/api/uploads", "/api/shapes"))
             if write and user == "":
                 return self.send_json({"error": "sign in to save or upload"}, 401)
             if path == "/api/me" and method == "GET":
@@ -463,6 +473,12 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/cells" and method == "GET":
                 q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
                 return self.send_json(catalog.cells_info(q.get("cell", ""), q.get("w", 0), q.get("d", 0), q.get("h", 3)))
+            if path == "/api/shapes" and method == "POST":
+                req = self.body()
+                return self.send_json(catalog.save_shape(req.get("outline") or [], req.get("h"), req.get("name") or "", req.get("id")))
+            if (m := re.fullmatch(r"/api/shapes/([0-9a-f]{12})", path)) and method == "GET":
+                rec = catalog.load_shape(m[1])
+                return self.send_json(rec) if rec else self.send_json({"error": "not found"}, 404)
             if path == "/api/volume" and method == "GET":
                 out, renders = {}, 0
                 for rel in parse_qs(urlparse(self.path).query).get("f", [])[:60]:

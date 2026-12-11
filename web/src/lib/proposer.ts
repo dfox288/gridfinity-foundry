@@ -51,6 +51,7 @@ export interface Thing {
   round: boolean;
   precious: boolean;
   outline?: [number, number][];
+  shape?: string;   // a traced outline kept on the server (POST /api/shapes): its pockets take that shape; l, w its box
   fit?: number;   // pocket play across each size, both sides (default POCKET_FIT; a photo trace: 2 x its clearance)
 }
 
@@ -91,7 +92,8 @@ export class ThingError extends Error {
 
 export function makeThing(t: Partial<Thing> & { name: string; l: number; w: number; h: number }): Thing {
   const th: Thing = { count: 1, lie: "any", lid: false, round: false, precious: false, ...t };
-  if (th.outline?.length) {
+  if (th.shape) th.precious = true;   // l >= w from the server; the height stays the height
+  else if (th.outline?.length) {
     const xs = th.outline.map((p) => p[0]), ys = th.outline.map((p) => p[1]);
     const a = Math.max(...xs) - Math.min(...xs), b = Math.max(...ys) - Math.min(...ys);
     [th.l, th.w] = a >= b ? [a, b] : [b, a];
@@ -338,7 +340,8 @@ export function pocketLayout(t: Thing, w: number, d: number): [number, number, n
 // the thing as a pocket bin's file name writes it: "65x36x10", "d6x3" (round), "outline" (a traced shape)
 export const pocketShape = (t: Thing) => (odd(t) ? "outline" : t.round ? `d${fmt(t.l)}` : `${fmt(t.l)}x${fmt(t.w)}`) + `x${fmt(t.h)}`;
 
-// a fitted pocket bin (server/pocket_bin.py renders box and round pockets; a traced outline is not made yet)
+// a fitted pocket bin (server/pocket_bin.py renders box and round pockets, and a traced outline kept on the server;
+// an outline given only as points is not made)
 export function pocket(t: Thing): Proposal[] {
   let best: { sc: number[]; w: number; d: number; u: number; n: number; nx: number; ny: number; bins: number; per: number } | null = null;
   for (const [w, d] of SIZES) {
@@ -354,11 +357,14 @@ export function pocket(t: Thing): Proposal[] {
   }
   if (!best) return [];
   const { sc, w, d, u, n, nx, ny, bins, per } = best;
-  const made = !odd(t);
-  const files: FileLine[] = [{ file: `pockets/print-pocket-bin-${pocketShape(t)}-${fmt(w)}x${fmt(d)}x${u}.stl`, count: bins, new: !made }];
+  const made = !odd(t) || !!t.shape;
+  const file = t.shape ? `pockets/print-shaped-bin-${t.shape}-${fmt(w)}x${fmt(d)}x${u}.stl` : `pockets/print-pocket-bin-${pocketShape(t)}-${fmt(w)}x${fmt(d)}x${u}.stl`;
+  const files: FileLine[] = [{ file, count: bins, new: !made }];
   if (t.lid) files.push({ file: lidFile(w, d), count: bins, new: false });
   const why: Words[] = [
-    ["one fitted pocket per thing ({nx} × {ny} = {n}), {fit} mm bigger than the thing, with finger notches: nothing rattles or scratches", { nx, ny, n, fit: fmt(pocketFit(t)) }],
+    t.shape
+      ? ["one pocket per thing in the traced shape ({nx} × {ny} = {n}), with finger notches where it is narrowest", { nx, ny, n }]
+      : ["one fitted pocket per thing ({nx} × {ny} = {n}), {fit} mm bigger than the thing, with finger notches: nothing rattles or scratches", { nx, ny, n, fit: fmt(pocketFit(t)) }],
     binsWords(t.count, n, bins),
   ];
   if (!made) why.unshift(["the traced shape is not made by this app yet: download the outline"]);
@@ -466,9 +472,11 @@ export function parseThing(text: string): Thing {
   for (const raw of words.slice(at + 1)) {
     const s = raw.toLowerCase();
     if (/^[x×]\d+$/.test(s)) kw.count = Number(s.slice(1));
+    else if (/^(shape|form):[0-9a-f]{12}$/.test(s)) kw.shape = s.split(":")[1];
     else if (WORDS[s]) (kw as Record<string, unknown>)[WORDS[s][0]] = WORDS[s][1];
     else throw new ThingError("Unknown word “{word}” in “{text}”", { word: raw, text });
   }
+  if (kw.shape && (dims.length !== 3 || dims[1] > dims[0])) throw new ThingError("“{text}”: a traced shape keeps its size LxWxH as the trace wrote it", { text });
   if (kw.round && dims.length === 2) return makeThing({ ...kw, name, l: dims[0], w: dims[0], h: dims[1] });
   if (dims.length !== 3) throw new ThingError("“{text}”: a size is LxWxH, or d<diameter>x<height> for a round thing", { text });
   return makeThing({ ...kw, name, l: dims[0], w: dims[1], h: dims[2] });

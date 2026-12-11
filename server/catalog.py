@@ -21,6 +21,8 @@ height over the lip, for what sticks out of a bin (the battery and coin cell bin
       pockets/print-pocket-bin-<shape>-<w>x<d>x<h>.stl     a pocket bin: one fitted pocket per thing with finger notches
                                                              (server/pocket_bin.py, generator/scad/pocket_bin.scad, the
                                                              battery bins' cup); <shape> = <l>x<w>x<h> or d<diameter>x<h>
+      pockets/print-shaped-bin-<id>-<w>x<d>x<h>.stl        a pocket bin whose pockets are a traced outline, kept under
+                                                             SHAPES/<id>.json (POST /api/shapes, pocket_bin.make_shape)
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -55,6 +57,12 @@ HOOD_FIT = -0.05
 HOOD_SEAT = f"seat-{HOOD_FIT:.2f}"
 CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 POCKET = re.compile(r"pockets/print-pocket-bin-(?P<shape>d?[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+POCKET_REV = "notch-2"   # the cache folder of the box pocket bins: a new one when their geometry changes
+SHAPED = re.compile(r"pockets/print-shaped-bin-(?P<id>[0-9a-f]{12})-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+SHAPES = Path(os.environ.get("SHAPES_DIR", "/data/presets/shapes"))   # app.py sets it (DATA/presets/shapes)
+SHAPES_MAX = 5000   # outlines kept; the oldest (by last use) go first, never one a saved layout uses (shape_refs)
+SHAPED_ID = re.compile(r"print-shaped-bin-([0-9a-f]{12})-")
+REF_DIRS = []       # folders of saved layout presets (app.py: DATA/presets/layout)
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
@@ -129,18 +137,97 @@ def pocket_info(shape, w, d, u):
     return {**pocket_bin.plan(l, wd, h, rnd, w, d, u), "w": w, "d": d, "u": u}
 
 
+def shape_refs():
+    """the shape ids that saved layout presets use (REF_DIRS, set by app.py): never evicted"""
+    out = set()
+    for d in REF_DIRS:
+        for f in Path(d).glob("*.json"):
+            try:
+                out.update(SHAPED_ID.findall(f.read_text()))
+            except OSError:
+                pass
+    return out
+
+
+def _write_shape(f, rec):
+    SHAPES.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(rec))
+    tmp.replace(f)
+
+
+def save_shape(outline, h, name="", sid=None):
+    """keep a traced outline for shaped pocket bins and return its record as kept. Without sid the outline is a fresh
+    trace (pocket_bin.make_shape); with sid it is a kept record carried in a project or share link, taken as it is if
+    its id matches its content (pocket_bin.restore_shape). A shape kept already keeps its record (a name is only filled
+    in when it had none). Over SHAPES_MAX the least used go, but never one a saved layout preset uses."""
+    rec = pocket_bin.restore_shape(sid, outline, h, name) if sid else pocket_bin.make_shape(outline, h, name)
+    f = SHAPES / f"{rec['id']}.json"
+    if f.exists():
+        old = json.loads(f.read_text())
+        if rec["name"] and not old.get("name"):
+            old = {**old, "name": rec["name"]}
+            _write_shape(f, old)
+        else:
+            os.utime(f)
+        return old
+    _write_shape(f, rec)
+    old = sorted(SHAPES.glob("*.json"), key=lambda x: x.stat().st_mtime)
+    excess = len(old) - SHAPES_MAX
+    if excess > 0:
+        keep = shape_refs() | {rec["id"]}
+        for x in old:
+            if excess <= 0:
+                break
+            if x.stem not in keep:
+                x.unlink(missing_ok=True)
+                excess -= 1
+    return rec
+
+
+def load_shape(sid):
+    f = SHAPES / f"{sid}.json"
+    if not pocket_bin.SHAPE_ID.fullmatch(sid) or not f.is_file():
+        return None
+    return json.loads(f.read_text())
+
+
+def shaped_info(sid, w, d, u):
+    """the plan of a shaped pocket bin with its footprint and height, or None for what cannot be made"""
+    rec = load_shape(sid)
+    try:
+        name = f"{w}x{d}x{u}"
+        w, d, u = float(w), float(d), int(u)
+    except ValueError:
+        return None
+    if not rec or (w, d) not in PRESETS or u not in HEIGHTS or name != f"{w:g}x{d:g}x{u}":
+        return None
+    try:
+        return {**pocket_bin.shape_plan(rec, w, d, u), "w": w, "d": d, "u": u}
+    except ValueError:
+        return None
+
+
 def _lock(key):
     with _locks_lock:
         return _locks.setdefault(key, threading.Lock())
 
 
 def _prune(root):
-    files = sorted((f for f in root.rglob("*.stl")), key=lambda f: f.stat().st_atime)
-    total = sum(f.stat().st_size for f in files)
-    for f in files:
+    # a file can vanish between rglob and stat (another prune, a test tidying up): skip it instead of failing
+    files = []
+    for f in root.rglob("*.stl"):
+        try:
+            st = f.stat()
+        except FileNotFoundError:
+            continue
+        files.append((st.st_atime, st.st_size, f))
+    files.sort(key=lambda t: t[0])
+    total = sum(size for _, size, _ in files)
+    for _, size, f in files:
         if total <= CACHE_MAX:
             break
-        total -= f.stat().st_size
+        total -= size
         f.unlink(missing_ok=True)
 
 
@@ -168,6 +255,8 @@ def _cached(rel, root):
     """where a catalog file lives in the cache: hoods under their seat (the URL name stays the same)"""
     if HOOD.fullmatch(rel):
         return root / "lids" / "hood" / HOOD_SEAT / rel[len("lids/hood/"):]
+    if POCKET.fullmatch(rel):   # notches turned half a facet (2026-12-11): files rendered before are not served again
+        return root / "pockets" / POCKET_REV / rel[len("pockets/"):]
     return root / rel
 
 
@@ -176,7 +265,7 @@ def rendered(rel, root):
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
     if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)
-            or CELLBIN.fullmatch(rel) or POCKET.fullmatch(rel)):
+            or CELLBIN.fullmatch(rel) or POCKET.fullmatch(rel) or SHAPED.fullmatch(rel)):
         return None
     return _cached(rel, root).exists()
 
@@ -224,8 +313,14 @@ def path(rel, root, openscad):
             return None
         def make(out):
             _render_cells(openscad, root, info, out)
-    elif (m := POCKET.fullmatch(rel)):
-        info = pocket_info(m["shape"], m["w"], m["d"], m["h"])
+    elif (m := POCKET.fullmatch(rel)) or (m := SHAPED.fullmatch(rel)):
+        if "id" in m.groupdict():
+            if (rec_f := SHAPES / f"{m['id']}.json").exists():
+                os.utime(rec_f)   # last use
+            if (out := _cached(rel, root)).exists():   # rendered already: served even if its record has gone
+                os.utime(out)
+                return out
+        info = pocket_info(m["shape"], m["w"], m["d"], m["h"]) if "shape" in m.groupdict() else shaped_info(m["id"], m["w"], m["d"], m["h"])
         if not info:
             return None
         def make(out):
