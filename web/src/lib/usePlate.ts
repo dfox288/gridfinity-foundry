@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type ParamValue } from "../api";
+import { notePieces } from "./platePieces";
 import { parseStl, splitParts, type Segment } from "./stl";
 
 export interface PlateState {
@@ -27,6 +28,7 @@ export function usePlate(params: Record<string, ParamValue>, enabled = true): Pl
         const r = await api.plate(JSON.parse(key), c.signal);
         const pos = parseStl(r.buffer);
         const segments = splitParts(pos);
+        notePieces(JSON.parse(key), segments.length);   // the print time counts each drawer's own pieces
         if (!c.signal.aborted) setState({ segments, loading: false, error: null, ms: r.ms, cached: r.cached, triangles: pos.length / 9 });
       } catch (e) {
         if (!c.signal.aborted) setState((s) => ({ ...s, loading: false, error: (e as Error).message }));

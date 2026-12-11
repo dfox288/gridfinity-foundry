@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { api, bambuProject, ensureShapes, download, fileName, type BinFile, type ParamValue } from "../api";
 import { grid, PITCH } from "../lib/grid";
 import { usePlate } from "../lib/usePlate";
+import { platePieces } from "../lib/platePieces";
 import { cost, fmtGrams, fmtMoney, fmtTime, grams, heights, metres, pricePerKg, printMinutes, useVolumes } from "../lib/filament";
 import { meshVolume } from "../lib/stl";
 import { fill } from "../lib/fill";
@@ -627,8 +628,11 @@ export function LayoutTab() {
       mm3 += v;
     }
     // plates for the time: one per colour of the bins and parts (they pack onto few plates), plus every baseplate piece
+    // of every drawer in scope, each by its own plate (the one on screen as rendered, the others as rendered before or
+    // estimated from their size)
     const colours = new Set([...bom.map((b) => b.color), ...allParts.map((p) => p.filament[1]), ...lids.map((l) => l.filament[1]), ...(engraved.length ? [labelFilament[1]] : [])]);
-    const plates = colours.size + plate.segments.length * inScope.length;
+    const pieces = inScope.reduce((n, d) => n + platePieces(d.layout.plate, (k) => value(d.layout.plate, schema, k)), 0);
+    const plates = colours.size + pieces;
     return { g, m: metres(mm3), missing, min: printMinutes(mm3, plates), plates };
   })(); // cheap; recomputed each render so newly arrived volumes show
   const zipBins = useMemo(() => {
