@@ -290,12 +290,12 @@ def _score(bn, pts, method):
     return (len(pts), -round(top, 3), RANK[method], round(rib, 3)), floors, top, rib
 
 
-@lru_cache(maxsize=256)
 def rib_for(dims):
     """the thinnest wall between two pockets for a cell: CARD_RIB for cards, RIB for the rest"""
     return CARD_RIB if len(dims) == 3 and min(dims[0], dims[1]) < CARD_SIDE else RIB
 
 
+@lru_cache(maxsize=256)
 def layout(cell, w, d, u=3, fit=FIT, rib=None):
     """the best layout: {count, method, pockets: [[x, y, floor] or [x, y, floor, rot]], cell_top, hood, rib, chamfer,
     cell: dims, round, w, d, u}; count 0 when no cell fits"""

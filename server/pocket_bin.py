@@ -134,19 +134,30 @@ def poly_area(p):
 def simplify(p, tol=SHAPE_TOL):
     """Douglas-Peucker on a closed outline (split at the two points furthest apart)"""
     def dp(pts):
-        if len(pts) < 3:
+        # iterative (an explicit stack): a long zigzag outline must not hit Python's recursion limit
+        n = len(pts)
+        if n < 3:
             return pts
-        (ax, ay), (bx, by) = pts[0], pts[-1]
-        L = math.hypot(bx - ax, by - ay) or 1e-12
-        far, at = -1.0, 0
-        for i in range(1, len(pts) - 1):
-            x, y = pts[i]
-            d = abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / L
-            if d > far:
-                far, at = d, i
-        if far <= tol:
-            return [pts[0], pts[-1]]
-        return dp(pts[:at + 1])[:-1] + dp(pts[at:])
+        keep = [False] * n
+        keep[0] = keep[-1] = True
+        stack = [(0, n - 1)]
+        while stack:
+            s0, e0 = stack.pop()
+            if e0 - s0 < 2:
+                continue
+            (ax, ay), (bx, by) = pts[s0], pts[e0]
+            L = math.hypot(bx - ax, by - ay) or 1e-12
+            far, at = -1.0, s0
+            for i in range(s0 + 1, e0):
+                x, y = pts[i]
+                d = abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / L
+                if d > far:
+                    far, at = d, i
+            if far > tol:
+                keep[at] = True
+                stack.append((s0, at))
+                stack.append((at, e0))
+        return [q for q, k in zip(pts, keep) if k]
     i = max(range(len(p)), key=lambda k: math.hypot(p[k][0] - p[0][0], p[k][1] - p[0][1]))
     a, b = p[:i + 1], p[i:] + p[:1]
     return dp(a)[:-1] + dp(b)[:-1]

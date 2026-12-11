@@ -1340,7 +1340,7 @@ export function LayoutTab() {
                       if (v >= 0 && v < 1000) localStorage.setItem("pricePerKg", String(v));
                     }} /> €/kg
                   </span>
-                  <b>{fmtMoney(cost(est.g, parseFloat(price.replace(",", ".")) || 0), lang)}{est.missing > 0 && " …"}</b>
+                  <b>{fmtMoney(cost(est.g, Math.max(0, parseFloat(price.replace(",", ".")) || 0)), lang)}{est.missing > 0 && " …"}</b>
                 </div>
               </>
             )}
