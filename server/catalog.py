@@ -57,6 +57,7 @@ HOOD_FIT = -0.05
 HOOD_SEAT = f"seat-{HOOD_FIT:.2f}"
 CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 POCKET = re.compile(r"pockets/print-pocket-bin-(?P<shape>d?[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+POCKET_REV = "notch-2"   # the cache folder of the box pocket bins: a new one when their geometry changes
 SHAPED = re.compile(r"pockets/print-shaped-bin-(?P<id>[0-9a-f]{12})-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 SHAPES = Path(os.environ.get("SHAPES_DIR", "/data/presets/shapes"))   # app.py sets it (DATA/presets/shapes)
 SHAPES_MAX = 5000   # outlines kept; the oldest (by last use) go first
@@ -213,6 +214,8 @@ def _cached(rel, root):
     """where a catalog file lives in the cache: hoods under their seat (the URL name stays the same)"""
     if HOOD.fullmatch(rel):
         return root / "lids" / "hood" / HOOD_SEAT / rel[len("lids/hood/"):]
+    if POCKET.fullmatch(rel):   # notches turned half a facet (2026-12-11): files rendered before are not served again
+        return root / "pockets" / POCKET_REV / rel[len("pockets/"):]
     return root / rel
 
 
