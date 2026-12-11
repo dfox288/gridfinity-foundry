@@ -11,6 +11,7 @@ keeps presets, builds print zips, and serves the web app.
   POST /api/shapes    {outline, h, name}  keep a traced outline (mm, the thing + its clearance) for shaped pocket bins:
                                        {id, name, h, l, w, outline} (outline turned, long side along x, centred; l, w the
                                        thing's box for the proposer's line); the bins are pockets/print-shaped-bin-<id>-...
+                                       A write: with USER_HEADER set it needs sign-in, like uploads and presets
   GET  /api/shapes/<id>                that record
   GET  /api/bins                       the labels, the battery and coin cell bins (system "batteries", ready-made in CELLS_DIR,
                                        listed in its cells.json, each with the hood its cells need) and the uploaded bins
@@ -438,7 +439,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         try:
             user = self.user()
-            write = method in ("PUT", "DELETE") or (method == "POST" and path == "/api/uploads")
+            write = method in ("PUT", "DELETE") or (method == "POST" and path in ("/api/uploads", "/api/shapes"))
             if write and user == "":
                 return self.send_json({"error": "sign in to save or upload"}, 401)
             if path == "/api/me" and method == "GET":
