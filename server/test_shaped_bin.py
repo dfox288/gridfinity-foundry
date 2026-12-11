@@ -1,0 +1,137 @@
+"""Shaped pocket bins (pocket_bin.make_shape, shape_plan; catalog kind pockets/print-shaped-bin-<id>-...): the outline
+kept, turned and centred, its pockets laid out, and one render through catalog.path that must be one closed body.
+
+Run: python3 -m unittest discover -s server -p 'test_*.py'
+The render needs OpenSCAD and Gridfinity Extended (GFX_DIR); without them it is skipped.
+"""
+import math, os, shutil, struct, subprocess, sys, tempfile, unittest
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("GENERATOR_DIR", str(Path(__file__).resolve().parents[1] / "generator"))
+import catalog      # noqa: E402
+import pocket_bin   # noqa: E402
+
+OPENSCAD = os.environ.get("OPENSCAD") or shutil.which("openscad")
+GFX = Path(os.environ.get("GFX_DIR", "/opt/gfx"))
+
+
+def wrench(angle=30, n=24, r=16):
+    """an open-end wrench seen from above, 142 x 32 mm, turned by angle: two round heads (r 16) joined by an 11 mm handle
+    (the outline traced as the photo trace gives it, dense and turned on the sheet)"""
+    pts = []
+    for cx, a0 in ((-55, 0.35), (55, math.pi + 0.35)):   # the handle leaves each head at +-0.35 rad
+        for k in range(n + 1):  # r 16 heads
+            a = a0 + (2 * math.pi - 0.7) * k / n
+            pts.append((cx + r * math.cos(a), r * math.sin(a)))
+    pts = [(x, y) for x, y in pts]
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return [(x * c - y * s + 100, x * s + y * c + 140) for x, y in pts]
+
+
+def closed_body(data):
+    """(triangles, every edge in exactly two triangles, bodies, z range) of a binary STL"""
+    n = struct.unpack_from("<I", data, 80)[0]
+    edges, zs, parent = Counter(), [], {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for i in range(n):
+        v = [struct.unpack_from("<3f", data, 84 + 50 * i + 12 + 12 * k) for k in range(3)]   # exact: shared corners are bit-equal
+        zs += [p[2] for p in v]
+        for a, b in ((v[0], v[1]), (v[1], v[2]), (v[2], v[0])):
+            edges[(a, b) if a < b else (b, a)] += 1
+            parent[find(a)] = find(b)
+    bodies = len({find(a) for a in list(parent)})
+    return n, all(c == 2 for c in edges.values()), bodies, (min(zs), max(zs))
+
+
+class ShapeRecord(unittest.TestCase):
+    def test_normalise(self):
+        rec = pocket_bin.make_shape(wrench(), 8, "wrench")
+        q = rec["outline"]
+        xs, ys = [p[0] for p in q], [p[1] for p in q]
+        self.assertAlmostEqual(max(xs) - min(xs), 142, delta=0.6)    # the long side along x, whatever the photo's angle
+        self.assertAlmostEqual(max(ys) - min(ys), 32, delta=0.6)
+        self.assertAlmostEqual(max(xs) + min(xs), 0, delta=0.05)     # centred
+        self.assertGreater(pocket_bin.poly_area(q), 0)                # counter-clockwise
+        self.assertLessEqual(len(q), pocket_bin.SHAPE_POINTS)
+        self.assertEqual(rec["l"], math.ceil((max(xs) - min(xs) - pocket_bin.FIT) * 10 - 1e-6) / 10)
+        # the same outline at another angle and starting corner is the same shape (one id)
+        w2 = wrench(angle=-70)
+        self.assertEqual(len(rec["id"]), 12)
+        self.assertEqual(pocket_bin.make_shape(w2[5:] + w2[:5], 8)["l"], rec["l"])
+
+    def test_bad_outlines(self):
+        for bad in ([], [[0, 0], [1, 1]], [[0, 0], [10, 10], [10, 0], [0, 10]], [[0, 0], [300, 0], [300, 20], [0, 20]], "x"):
+            with self.assertRaises(ValueError, msg=str(bad)[:40]):
+                pocket_bin.make_shape(bad, 5)
+        with self.assertRaises(ValueError):
+            pocket_bin.make_shape(wrench(), 0)
+
+    def test_plan(self):
+        rec = pocket_bin.make_shape(wrench(), 8)
+        self.assertEqual(pocket_bin.grid(rec["l"], rec["w"], 3, 1)[0], 0)      # 142 + play does not go in a 3x1 (119.5 inside)
+        p = pocket_bin.shape_plan(rec, 4, 1, 3)
+        self.assertEqual(p["count"], 1)
+        self.assertAlmostEqual(p["floor_z"], 21 - 8.5)
+        (x1, y1, r1), (x2, y2, r2) = p["notches"]
+        self.assertAlmostEqual(x1, x2)
+        self.assertLess(abs(x1), 15)            # across the handle, near the middle
+        self.assertAlmostEqual(abs(y1 - y2), 2 * 16 * math.sin(0.35), delta=1)   # the handle's width
+        p = pocket_bin.shape_plan(rec, 4, 2, 3)
+        self.assertEqual(p["count"], 2)          # two wrenches side by side
+        half_x, half_y = 84 - 0.25 - pocket_bin.EDGE, 42 - 0.25 - pocket_bin.EDGE
+        for o in p["outlines"]:
+            self.assertTrue(all(abs(x) <= half_x + 1e-6 and abs(y) <= half_y + 1e-6 for x, y in o))
+        p = pocket_bin.shape_plan(rec, 1, 4, 3)  # turned: the long side along y
+        self.assertEqual(p["count"], 1)
+        ys = [y for _, y in p["outlines"][0]]
+        self.assertGreater(max(ys) - min(ys), 141)
+        with self.assertRaises(ValueError):
+            pocket_bin.shape_plan(rec, 4, 1, 2 if False else 1)   # 1 unit: too low (and not a height)
+
+    def test_catalog_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            catalog.SHAPES = Path(d)
+            rec = catalog.save_shape(wrench(), 8, "wrench")
+            self.assertTrue((Path(d) / f"{rec['id']}.json").is_file())
+            self.assertEqual(catalog.save_shape(wrench(), 8)["id"], rec["id"])
+            self.assertIsNotNone(catalog.shaped_info(rec["id"], "4", "1", "3"))
+            self.assertIsNone(catalog.shaped_info(rec["id"], "4.0", "1", "3"))   # one name per bin
+            self.assertIsNone(catalog.shaped_info(rec["id"], "3", "1", "3"))     # does not fit
+            self.assertIsNone(catalog.shaped_info("0123456789ab", "4", "1", "3"))   # no such shape
+            self.assertFalse(catalog.rendered(f"pockets/print-shaped-bin-{rec['id']}-4x1x3.stl", Path(d)))
+            self.assertIsNone(catalog.path("pockets/print-shaped-bin-0123456789ab-4x1x3.stl", Path(d), None))
+
+
+def openscad(args, cwd):
+    subprocess.run([OPENSCAD, "--backend", "Manifold", *args], cwd=cwd, check=True, capture_output=True, timeout=600)
+
+
+@unittest.skipUnless(OPENSCAD and (GFX / "gridfinity_basic_cup.scad").exists(), "needs OpenSCAD and GFX_DIR")
+class ShapedRender(unittest.TestCase):
+    def test_render_closed(self):
+        catalog.GFX = GFX
+        with tempfile.TemporaryDirectory() as root:
+            catalog.SHAPES = Path(root) / "shapes"
+            # r 20: a notch corner fell on the handle's straight side before the notches were turned half a facet
+            for r, fp in ((16, "4x2x3"), (20, "4x2x3")):
+                rec = catalog.save_shape(wrench(r=r), 8, "wrench")
+                f = catalog.path(f"pockets/print-shaped-bin-{rec['id']}-{fp}.stl", Path(root), openscad)
+                if os.environ.get("KEEP_STL"):
+                    shutil.copy(f, os.environ["KEEP_STL"])
+                n, closed, bodies, (z0, z1) = closed_body(f.read_bytes())
+                self.assertGreater(n, 1000)
+                self.assertTrue(closed, f"r {r}: every edge in two triangles")
+                self.assertEqual(bodies, 1)
+                self.assertAlmostEqual(z0, 0, delta=0.01)
+                self.assertAlmostEqual(z1, 7 * 3 + 3.74, delta=0.3)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,10 +2,12 @@
 // outline in mm, in the browser: lib/cvtrace.js (the pipeline of makerlab gridfinity-bins/web/trace/, as it is) over
 // OpenCV.js, which is loaded only when this opens (/vendor/opencv-4.10.0.js, 10 MB; the Docker build fetches it).
 // The result goes to the bin proposer as a line (the thing's box grown by the clearance, "precious": a pocket bin
-// first); the traced outline downloads as JSON (format gridfinity-trace/1) and SVG for a shaped pocket made elsewhere.
+// first); the traced outline downloads as JSON (format gridfinity-trace/1) and SVG. "Shaped pocket" (2026-12-11) keeps
+// the outline on the server (POST /api/shapes) and hands the proposer a line with shape:<id>: the pocket bin then has
+// pockets in the thing's own shape.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { download } from "../api";
+import { api, download } from "../api";
 import { useT } from "../lib/i18n";
 import type { CvTraceApi, Thing } from "../lib/cvtrace";
 
@@ -271,6 +273,21 @@ export default function TraceTool({ onClose, onUse }: { onClose: () => void; onU
     source: { image: st!.file, px_per_mm: cv!.T.PXMM, corners_px: st!.corners.map((p) => p.map(r2)), refined: st!.refined, threshold, warnings },
     created: new Date().toISOString(),
   });
+  // the outline kept on the server; the proposer's line names it (the box the server measured after turning it)
+  const [shaping, setShaping] = useState(false);
+  const useShape = async () => {
+    if (!out) return;
+    setShaping(true);
+    try {
+      const nm = (name.trim() || t("thing")).replace(/\s+/g, " ");
+      const rec = await api.shape(out.pocket, Math.max(0.5, hgt), nm);
+      onUse(`${nm} ${f1(rec.l)}x${f1(rec.w)}x${f1(rec.h)} x${Math.max(1, Math.round(+count) || 1)} shape:${rec.id}`);
+    } catch (e) {
+      setStatus(`${t("Something went wrong:")} ${(e as Error).message}`);
+    } finally {
+      setShaping(false);
+    }
+  };
   const base = () => (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "thing") + "-outline";
   const svg = () => {
     const res = result();
@@ -359,10 +376,11 @@ export default function TraceTool({ onClose, onUse }: { onClose: () => void; onU
               <label className="wide">{t("Shadow filter")}<input type="range" min={0.12} max={0.6} step={0.02} value={threshold} onChange={(e) => setThreshold(+e.target.value)} />
                 <small>{t("left: finds pale things; right: ignores darker shadows")}</small></label>
             </div>
-            <p className="hint">{t("The pocket bin is made with a rectangular pocket round the outline (shaped pockets: download the outline).")}</p>
+            <p className="hint">{t("Shaped pocket: the bin gets pockets in the thing's own outline (orange). Rectangle: a box pocket round it.")}</p>
             <code className="trace-line" data-testid="trace-line">{line}</code>
             <div className="row-btns">
-              <button className="primary small" onClick={() => onUse(line)}>{t("Propose bins for it")}</button>
+              <button className="primary small" disabled={shaping} onClick={() => void useShape()} data-testid="trace-shaped">{t("Shaped pocket bin")}</button>
+              <button className="ghost small" onClick={() => onUse(line)}>{t("Rectangular pocket")}</button>
               <button className="ghost small" onClick={() => download(new Blob([JSON.stringify(result(), null, 1)], { type: "application/json" }), base() + ".json")}>{t("Outline (JSON)")}</button>
               <button className="ghost small" onClick={() => download(new Blob([svg()], { type: "image/svg+xml" }), base() + ".svg")}>{t("Drawing (SVG)")}</button>
             </div>

@@ -33,7 +33,9 @@ module cuts() {
       // a small chamfer round the pockets' top edge (two steps)
       translate([0, 0, TOP - ch]) linear_extrude(ch + 10) offset(delta = ch / 2) pockets2d();
       translate([0, 0, TOP - ch / 2]) linear_extrude(ch + 10) offset(delta = ch) pockets2d();
-      for (n = notches) translate([n[0], n[1], floor_z]) cylinder(r = n[2], h = TOP + 10);
+      // turned half a facet: no corner of the notch lies on the pocket's straight side through its centre (a corner
+      // there leaves edges shared by four faces after the union)
+      for (n = notches) translate([n[0], n[1], floor_z]) rotate(180 / $fn) cylinder(r = n[2], h = TOP + 10);
     }
   }
 }

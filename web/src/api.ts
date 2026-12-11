@@ -101,6 +101,8 @@ async function json<T>(r: Response): Promise<T> {
   }
 }
 
+export interface ShapeRecord { id: string; name: string; h: number; l: number; w: number; outline: [number, number][] }
+
 export const api = {
   schema: () => fetch("/api/schema").then((r) => json<Param[]>(r)),
   // the labels and uploads, plus the catalog (server/catalog.py) as entries: bins, dividers and tab dividers at every
@@ -124,6 +126,11 @@ export const api = {
         out.push({ file: `lids/print-lid-${w}x${d}-${style}.stl`, type: "part", category: "Lid", style, w, d, h: 0, bytes: 0 });
     return [...out, ...list];
   },
+  // a traced outline kept on the server for shaped pocket bins (server/pocket_bin.py make_shape)
+  shape: (outline: [number, number][], h: number, name: string) =>
+    fetch("/api/shapes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outline, h, name }) }).then((r) =>
+      json<ShapeRecord>(r),
+    ),
   catalog: () => fetch("/api/catalog").then((r) => json<Catalog>(r)),
   // a battery bin for any cell: how many fit, the hood, the file (rendered when first fetched)
   cells: (cell: string, w: number, d: number, h: number, signal?: AbortSignal) =>

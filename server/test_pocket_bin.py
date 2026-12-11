@@ -60,6 +60,10 @@ class PocketRender(unittest.TestCase):
             n = struct.unpack_from("<I", data, 80)[0]
             zs = [struct.unpack_from("<f", data, 84 + 50 * i + 12 + 12 * k + 8)[0] for i in range(n) for k in range(3)]
             self.assertGreater(n, 1000)
+            from test_shaped_bin import closed_body
+            _, closed, bodies, _ = closed_body(data)
+            self.assertTrue(closed, "every edge in two triangles")   # the notches turned half a facet (2026-12-11)
+            self.assertEqual(bodies, 1)
             self.assertAlmostEqual(min(zs), 0, delta=0.01)
             self.assertAlmostEqual(max(zs), 7 * 3 + 3.74, delta=0.3)   # the stacking lip's top
 

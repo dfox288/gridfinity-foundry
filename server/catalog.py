@@ -21,6 +21,8 @@ height over the lip, for what sticks out of a bin (the battery and coin cell bin
       pockets/print-pocket-bin-<shape>-<w>x<d>x<h>.stl     a pocket bin: one fitted pocket per thing with finger notches
                                                              (server/pocket_bin.py, generator/scad/pocket_bin.scad, the
                                                              battery bins' cup); <shape> = <l>x<w>x<h> or d<diameter>x<h>
+      pockets/print-shaped-bin-<id>-<w>x<d>x<h>.stl        a pocket bin whose pockets are a traced outline, kept under
+                                                             SHAPES/<id>.json (POST /api/shapes, pocket_bin.make_shape)
 
 A bin is a plain solid light bin from Gridfinity Extended (GFX_DIR), cut by generator/scad/rib_bin.scad (ribs, floor
 ridge, per-cell honeycomb). Groove: the flex-label groove all round the lip. Click: Gridfinity Extended's Cullenect V2
@@ -55,6 +57,9 @@ HOOD_FIT = -0.05
 HOOD_SEAT = f"seat-{HOOD_FIT:.2f}"
 CELLBIN = re.compile(r"batteries/print-cell-bin-(?P<cell>[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
 POCKET = re.compile(r"pockets/print-pocket-bin-(?P<shape>d?[\d.]+x[\d.]+(?:x[\d.]+)?)-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+SHAPED = re.compile(r"pockets/print-shaped-bin-(?P<id>[0-9a-f]{12})-(?P<w>[\d.]+)x(?P<d>[\d.]+)x(?P<h>\d+)\.stl")
+SHAPES = Path(os.environ.get("SHAPES_DIR", "/data/presets/shapes"))   # app.py sets it (DATA/presets/shapes)
+SHAPES_MAX = 5000   # outlines kept; the oldest (by last use) go first
 HOOD_MIN, HOOD_MAX = 2.0, 120.0   # hood clearance, mm (click_lid.scad: at least its 45 deg step + 0.4)
 
 _locks, _locks_lock = {}, threading.Lock()
@@ -129,6 +134,46 @@ def pocket_info(shape, w, d, u):
     return {**pocket_bin.plan(l, wd, h, rnd, w, d, u), "w": w, "d": d, "u": u}
 
 
+def save_shape(outline, h, name=""):
+    """keep a traced outline for shaped pocket bins (pocket_bin.make_shape) and return its record"""
+    rec = pocket_bin.make_shape(outline, h, name)
+    f = SHAPES / f"{rec['id']}.json"
+    if f.exists():
+        os.utime(f)
+        return {**json.loads(f.read_text()), "name": rec["name"] or json.loads(f.read_text()).get("name", "")}
+    SHAPES.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec))
+    tmp.replace(f)
+    old = sorted(SHAPES.glob("*.json"), key=lambda x: x.stat().st_mtime)
+    for x in old[:max(0, len(old) - SHAPES_MAX)]:
+        x.unlink(missing_ok=True)
+    return rec
+
+
+def load_shape(sid):
+    f = SHAPES / f"{sid}.json"
+    if not pocket_bin.SHAPE_ID.fullmatch(sid) or not f.is_file():
+        return None
+    return json.loads(f.read_text())
+
+
+def shaped_info(sid, w, d, u):
+    """the plan of a shaped pocket bin with its footprint and height, or None for what cannot be made"""
+    rec = load_shape(sid)
+    try:
+        name = f"{w}x{d}x{u}"
+        w, d, u = float(w), float(d), int(u)
+    except ValueError:
+        return None
+    if not rec or (w, d) not in PRESETS or u not in HEIGHTS or name != f"{w:g}x{d:g}x{u}":
+        return None
+    try:
+        return {**pocket_bin.shape_plan(rec, w, d, u), "w": w, "d": d, "u": u}
+    except ValueError:
+        return None
+
+
 def _lock(key):
     with _locks_lock:
         return _locks.setdefault(key, threading.Lock())
@@ -176,7 +221,7 @@ def rendered(rel, root):
     not a catalog name at all"""
     rel = OLD.sub(lambda m: f"{RENAMED[m[1]]}/print-bin-{RENAMED[m[1]]}_", rel)
     if not (BIN.fullmatch(rel) or DIVIDER.fullmatch(rel) or TAB.fullmatch(rel) or LID.fullmatch(rel) or HOOD.fullmatch(rel)
-            or CELLBIN.fullmatch(rel) or POCKET.fullmatch(rel)):
+            or CELLBIN.fullmatch(rel) or POCKET.fullmatch(rel) or SHAPED.fullmatch(rel)):
         return None
     return _cached(rel, root).exists()
 
@@ -224,8 +269,8 @@ def path(rel, root, openscad):
             return None
         def make(out):
             _render_cells(openscad, root, info, out)
-    elif (m := POCKET.fullmatch(rel)):
-        info = pocket_info(m["shape"], m["w"], m["d"], m["h"])
+    elif (m := POCKET.fullmatch(rel)) or (m := SHAPED.fullmatch(rel)):
+        info = pocket_info(m["shape"], m["w"], m["d"], m["h"]) if "shape" in m.groupdict() else shaped_info(m["id"], m["w"], m["d"], m["h"])
         if not info:
             return None
         def make(out):

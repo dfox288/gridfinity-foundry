@@ -49,8 +49,9 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   labelled and with their lids. The rules run in the browser (`web/src/lib/proposer.ts`, a port of makerlab's
   `bin_proposer.py`; reading sizes from Homebox stays in that local tool).
 - **Photo trace**: photograph a thing on a white A4 sheet; the page finds the sheet and the thing's outline in the
-  browser (OpenCV.js, loaded only when the trace opens) and hands its size to the proposer (a rectangular pocket round
-  the outline). The traced outline downloads as JSON and SVG; shaped pockets from it are not made by the app yet.
+  browser (OpenCV.js, loaded only when the trace opens). "Shaped pocket bin" makes a pocket bin whose pockets have the
+  thing's own outline (plus the clearance), turned to fit, with two finger notches where the thing is narrowest near
+  its middle; "Rectangular pocket" a box pocket round it. The traced outline also downloads as JSON and SVG.
 - **Filament estimate**: grams per line of the print list and the total in grams and metres, from the solid volume of
   each part (infill makes the real amount somewhat lower).
 - **Drawer map**: a printable top view of each drawer (A4, one page each) with every bin's label, to stick inside the
@@ -141,6 +142,10 @@ get the per-plate download, without settings.
   `'wasm-unsafe-eval'` in `script-src` (and `data:` in `connect-src`) if a Content-Security-Policy is ever set in front.
 - Pocket bins: `pockets/print-pocket-bin-<l>x<w>x<h>-<w>x<d>x<u>.stl` (or `d<D>x<h>`), `server/pocket_bin.py` +
   `generator/scad/pocket_bin.scad`, rendered on demand like the cell bins (a GET under `/files/bins/`).
+  Shaped pocket bins: the page posts the traced outline to `POST /api/shapes`, the server keeps it as
+  `presets/shapes/<id>.json` (the id a hash of the outline and the height) and renders
+  `pockets/print-shaped-bin-<id>-<w>x<d>x<u>.stl`; the proposer's line carries `shape:<id>`. A share link to a layout
+  with a shaped bin works on the installation that keeps the outline.
 - `web/src/lib/cellLayout.ts` is a port of `server/cell_layout.py` for the proposer; `cellLayout.test.ts` checks it
   against the server's answers (`web/scripts/cell_fixtures.py` writes the fixtures).
 - In the browser console, `studio` is the store and `foundryControls` the camera controls.

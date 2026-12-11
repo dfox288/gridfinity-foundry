@@ -3,10 +3,13 @@
 // so a saved layout finds its bin again; the bin proposer (lib/proposer.ts) names them.
 import type { BinFile } from "../api";
 
+export const SHAPED_FILE = /^pockets\/print-shaped-bin-([0-9a-f]{12})-([\d.]+)x([\d.]+)x(\d+)\.stl$/;
 export const POCKET_FILE = /^pockets\/print-pocket-bin-(d?)([\d.]+)x([\d.]+)(?:x([\d.]+))?-([\d.]+)x([\d.]+)x(\d+)\.stl$/;
 
-// a library entry for a pocket bin file ("65 × 36 × 10 mm", "Ø6 × 3 mm"), or null for another file
+// a library entry for a pocket bin file (or a shaped one) ("65 × 36 × 10 mm", "Ø6 × 3 mm"), or null for another file
 export function pocketBinEntry(file: string): BinFile | null {
+  const s = SHAPED_FILE.exec(file);   // a traced shape: the name is the label the bin gets when it is placed
+  if (s) return { file, type: "bin", system: "pockets", kind: "shaped", w: Number(s[2]), d: Number(s[3]), h: Number(s[4]), name: "", bytes: 0 };
   const m = POCKET_FILE.exec(file);
   if (!m) return null;
   const round = m[1] === "d";

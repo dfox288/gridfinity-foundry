@@ -375,9 +375,14 @@ const DE: Record<string, string> = {
   "Clearance (mm, each side)": "Spiel (mm, je Seite)",
   "Shadow filter": "Schattenfilter",
   "left: finds pale things; right: ignores darker shadows": "links: findet helle Teile; rechts: übergeht dunklere Schatten",
-  "The pocket bin is made with a rectangular pocket round the outline (shaped pockets: download the outline).":
-    "Die Muldenbox bekommt eine rechteckige Mulde um den Umriss (geformte Mulden: den Umriss herunterladen).",
-  "Propose bins for it": "Boxen dafür vorschlagen",
+  "Shaped pocket: the bin gets pockets in the thing's own outline (orange). Rectangle: a box pocket round it.":
+    "Geformte Mulde: die Box bekommt Mulden in der Form des Teils (orange). Rechteck: eine rechteckige Mulde darum.",
+  "Shaped pocket bin": "Box mit geformter Mulde",
+  "Rectangular pocket": "Rechteckige Mulde",
+  "one pocket per thing in the traced shape ({nx} × {ny} = {n}), with finger notches where it is narrowest":
+    "eine Mulde je Teil in der nachgezeichneten Form ({nx} × {ny} = {n}), mit Griffmulden an der schmalsten Stelle",
+  "“{text}”: a traced shape keeps its size LxWxH as the trace wrote it": "„{text}“: eine nachgezeichnete Form behält ihre Größe LxBxH so, wie die Vorlage sie schrieb",
+  shaped: "geformt",
   "Outline (JSON)": "Umriss (JSON)",
   "Drawing (SVG)": "Zeichnung (SVG)",
   // lids on bins, hood lids, battery and coin cell bins

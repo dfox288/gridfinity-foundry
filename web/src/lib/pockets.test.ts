@@ -11,4 +11,9 @@ describe("pocket bins", () => {
     expect(pocketBinEntry("pockets/print-pocket-bin-d6x3x3-1x1x3.stl")).toBeNull();
     expect(pocketBinEntry("pockets/print-pocket-bin-65x36-2x2x3.stl")).toBeNull();
   });
+
+  it("shaped pocket bins (a traced outline kept on the server)", () => {
+    expect(pocketBinEntry("pockets/print-shaped-bin-0123456789ab-4x2x3.stl")).toMatchObject({ system: "pockets", kind: "shaped", w: 4, d: 2, h: 3 });
+    expect(pocketBinEntry("pockets/print-shaped-bin-0123456789-4x2x3.stl")).toBeNull();
+  });
 });
