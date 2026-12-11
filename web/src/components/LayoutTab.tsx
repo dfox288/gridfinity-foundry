@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { api, bambuProject, download, fileName, type BinFile, type ParamValue } from "../api";
 import { grid, PITCH } from "../lib/grid";
 import { usePlate } from "../lib/usePlate";
-import { fmtGrams, grams, heights, metres, useVolumes } from "../lib/filament";
+import { cost, fmtGrams, fmtMoney, fmtTime, grams, heights, metres, pricePerKg, printMinutes, useVolumes } from "../lib/filament";
 import { meshVolume } from "../lib/stl";
 import { fill } from "../lib/fill";
 import { drawerMapHtml } from "../lib/drawerMap";
@@ -540,6 +540,7 @@ export function LayoutTab() {
   const [showLids, setShowLids] = useState(true);
   // engraved flex labels for the labelled flex bins: one each, text as on the bin (fit 0.2: holds in every width)
   const [engrave, setEngrave] = useState(true);
+  const [price, setPrice] = useState(() => String(pricePerKg()));
   const engraved = useMemo(() => {
     const m = new Map<string, { w: number; fit: number; text: string; count: number }>();
     if (!engrave) return [];
@@ -625,7 +626,10 @@ export function LayoutTab() {
       g += grams(v, (d.layout.plateFilament ?? PLATE_DEFAULT)[0]);
       mm3 += v;
     }
-    return { g, m: metres(mm3), missing };
+    // plates for the time: one per colour of the bins and parts (they pack onto few plates), plus every baseplate piece
+    const colours = new Set([...bom.map((b) => b.color), ...allParts.map((p) => p.filament[1]), ...lids.map((l) => l.filament[1]), ...(engraved.length ? [labelFilament[1]] : [])]);
+    const plates = colours.size + plate.segments.length * inScope.length;
+    return { g, m: metres(mm3), missing, min: printMinutes(mm3, plates), plates };
   })(); // cheap; recomputed each render so newly arrived volumes show
   const zipBins = useMemo(() => {
     const m = new Map<string, number>();
@@ -1320,6 +1324,25 @@ export function LayoutTab() {
                   {fmtGrams(est.g)} · {Math.round(est.m)} m{est.missing > 0 && " …"}
                 </b>
               </div>
+            )}
+            {est.g > 0 && (
+              <>
+                <div className="bom-total sub" data-testid="print-time" title={t("Rough: 1.6 min per cm³ and {m} min per plate, from slicer times of earlier Gridfinity prints (P1S, 0.20 mm layers); about {n} plates", { m: 6, n: est.plates })}>
+                  <span>{t("Print time, about")}</span>
+                  <b>{fmtTime(est.min)}{est.missing > 0 && " …"}</b>
+                </div>
+                <div className="bom-total sub" data-testid="print-cost">
+                  <span>
+                    {t("Filament cost at")}{" "}
+                    <input className="inline-num" inputMode="decimal" aria-label={t("Price per kg")} value={price} onChange={(e) => {
+                      setPrice(e.target.value);
+                      const v = parseFloat(e.target.value.replace(",", "."));
+                      if (v >= 0 && v < 1000) localStorage.setItem("pricePerKg", String(v));
+                    }} /> €/kg
+                  </span>
+                  <b>{fmtMoney(cost(est.g, parseFloat(price.replace(",", ".")) || 0), lang)}{est.missing > 0 && " …"}</b>
+                </div>
+              </>
             )}
             <div className="row-btns">
               <button className="ghost small" onClick={undo} disabled={!useStore.getState().past.length}>↶ {t("Undo")}</button>

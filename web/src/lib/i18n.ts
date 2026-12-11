@@ -109,6 +109,11 @@ const DE: Record<string, string> = {
   "No free spot for these bins": "Kein freier Platz für diese Boxen",
   "Added {n} bins (undo takes them back)": "{n} Boxen eingesetzt (Rückgängig nimmt sie zurück)",
   "Filament, about": "Filament, etwa",
+  "Print time, about": "Druckzeit, etwa",
+  "Filament cost at": "Filamentkosten bei",
+  "Price per kg": "Preis pro kg",
+  "Rough: 1.6 min per cm³ and {m} min per plate, from slicer times of earlier Gridfinity prints (P1S, 0.20 mm layers); about {n} plates":
+    "Grob: 1,6 min pro cm³ und {m} min pro Platte, aus Slicer-Zeiten früherer Gridfinity-Drucke (P1S, 0,20 mm Schichten); etwa {n} Platten",
   "From the solid volume of each part; infill makes the real amount somewhat lower": "Aus dem Volumen jedes Teils; durch die Füllung wird es in Wirklichkeit etwas weniger",
   "Copy a link to this project: baseplate, all drawers and bins": "Link auf dieses Projekt kopieren: Grundplatte, alle Schubladen und Kisten",
   "Link copied ({n} characters)": "Link kopiert ({n} Zeichen)",

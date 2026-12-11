@@ -54,6 +54,9 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   its middle; "Rectangular pocket" a box pocket round it. The traced outline also downloads as JSON and SVG.
 - **Filament estimate**: grams per line of the print list and the total in grams and metres, from the solid volume of
   each part (infill makes the real amount somewhat lower).
+- **Print time and cost**: under the filament total, a rough print time (1.6 min per cm³ of solid volume plus 6 min
+  per plate, from Bambu Studio slices of earlier Gridfinity prints on a P1S at 0.20 mm) and the filament cost at a
+  price per kg you set (kept in the browser, 20 €/kg to start).
 - **Drawer map**: a printable top view of each drawer (A4, one page each) with every bin's label, to stick inside the
   cabinet.
 - **Downloads**: a print list with counts and filaments; a zip of all STL files; a Bambu Studio project (.3mf) with every
