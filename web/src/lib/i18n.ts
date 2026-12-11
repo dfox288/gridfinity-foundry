@@ -393,7 +393,9 @@ const DE: Record<string, string> = {
   "“{text}”: a traced shape keeps its size LxWxH as the trace wrote it": "„{text}“: eine nachgezeichnete Form behält ihre Größe LxBxH so, wie die Vorlage sie schrieb",
   shaped: "geformt",
   "Outline (JSON)": "Umriss (JSON)",
-  "Drawing (SVG)": "Zeichnung (SVG)",
+  "Check on paper, 1:1 (SVG)": "Auf Papier prüfen, 1:1 (SVG)",
+  "100 mm: print at 100 % and measure this bar; then lay the thing on its outline": "100 mm: mit 100 % drucken und diesen Balken messen; dann das Teil auf seinen Umriss legen",
+  "green: the thing, orange: the pocket": "grün: das Teil, orange: die Mulde",
   // lids on bins, hood lids, battery and coin cell bins
   batteries: "Batterien",
   "Batteries and coin cells stand in pockets in a solid 3U bin and stick out to grab. Each comes with a hood lid over them; change the lid in the bin card.":

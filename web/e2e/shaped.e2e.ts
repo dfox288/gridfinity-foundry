@@ -19,6 +19,15 @@ test("a traced wrench becomes a shaped pocket bin in the drawer", async ({ page 
   await tool.getByLabel("Name").fill("wrench");
   await tool.getByLabel("Height (mm)").fill("8");
   if (SHOTS) await tool.screenshot({ path: `${SHOTS}/shaped-trace.png` });
+  // the 1:1 drawing: the A4 sheet in mm with a 100 mm bar to check the printer's scale
+  const dl = page.waitForEvent("download");
+  await tool.getByRole("button", { name: "Check on paper, 1:1 (SVG)" }).click();
+  const file1 = await dl;
+  if (SHOTS) await file1.saveAs(`${SHOTS}/shaped-check-1to1.svg`);
+  const svg = await (await file1.createReadStream()).toArray().then((b) => Buffer.concat(b).toString());
+  expect(svg).toMatch(/width="21\d(\.\d+)?mm"/);
+  expect(svg).toContain("h100");
+  expect(svg).toContain("wrench");
   const posted = page.waitForResponse((r) => r.url().endsWith("/api/shapes") && r.request().method() === "POST");
   await tool.getByTestId("trace-shaped").click();
   const rec = await (await posted).json();

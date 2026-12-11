@@ -288,12 +288,19 @@ export default function TraceTool({ onClose, onUse }: { onClose: () => void; onU
       setShaping(false);
     }
   };
+  // the drawing is the sheet at 1:1: printed at 100 % the thing lies on its outline (a check before printing the bin);
+  // the 100 mm bar says whether the printer scaled it
+  const scaleBar = (H: number, nm: string) => {
+    const x = 10, y = H - 8;
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return `  <g font-family="sans-serif" font-size="3" fill="#333">\n    <path d="M${x},${y} h100 M${x},${y - 2} v4 M${x + 100},${y - 2} v4" stroke="#333" stroke-width="0.3" fill="none"/>\n    <text x="${x}" y="${y - 3}">${esc(t("100 mm: print at 100 % and measure this bar; then lay the thing on its outline"))}</text>\n    <text x="${x}" y="${y + 5}">${esc(nm)} · ${esc(t("green: the thing, orange: the pocket"))}</text>\n  </g>\n`;
+  };
   const base = () => (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "thing") + "-outline";
   const svg = () => {
     const res = result();
     const [W, H] = res.sheet_mm;
     const path = (pts: P[]) => "M" + pts.map((p) => `${r2(p[0])},${r2(H - p[1])}`).join(" L") + " Z";
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">\n  <rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#999" stroke-width="0.3"/>\n  <path d="${path(res.traced_mm)}" fill="none" stroke="#1a7f37" stroke-width="0.3"/>\n  <path d="${path(res.outline_mm)}" fill="none" stroke="#d9822b" stroke-width="0.3" stroke-dasharray="1.5 1"/>\n</svg>\n`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">\n  <rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#999" stroke-width="0.3"/>\n  <path d="${path(res.traced_mm)}" fill="none" stroke="#1a7f37" stroke-width="0.3"/>\n  <path d="${path(res.outline_mm)}" fill="none" stroke="#d9822b" stroke-width="0.3" stroke-dasharray="1.5 1"/>\n${scaleBar(H, res.name)}</svg>\n`;
   };
 
   return createPortal(
@@ -382,7 +389,7 @@ export default function TraceTool({ onClose, onUse }: { onClose: () => void; onU
               <button className="primary small" disabled={shaping} onClick={() => void useShape()} data-testid="trace-shaped">{t("Shaped pocket bin")}</button>
               <button className="ghost small" onClick={() => onUse(line)}>{t("Rectangular pocket")}</button>
               <button className="ghost small" onClick={() => download(new Blob([JSON.stringify(result(), null, 1)], { type: "application/json" }), base() + ".json")}>{t("Outline (JSON)")}</button>
-              <button className="ghost small" onClick={() => download(new Blob([svg()], { type: "image/svg+xml" }), base() + ".svg")}>{t("Drawing (SVG)")}</button>
+              <button className="ghost small" onClick={() => download(new Blob([svg()], { type: "image/svg+xml" }), base() + ".svg")}>{t("Check on paper, 1:1 (SVG)")}</button>
             </div>
           </>
         )}

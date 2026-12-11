@@ -53,7 +53,8 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
 - **Photo trace**: photograph a thing on a white A4 sheet; the page finds the sheet and the thing's outline in the
   browser (OpenCV.js, loaded only when the trace opens). "Shaped pocket bin" makes a pocket bin whose pockets have the
   thing's own outline (plus the clearance), turned to fit, with two finger notches where the thing is narrowest near
-  its middle; "Rectangular pocket" a box pocket round it. The traced outline also downloads as JSON and SVG.
+  its middle; "Rectangular pocket" a box pocket round it. The traced outline also downloads as JSON, and as an A4
+  drawing at 1:1 with a 100 mm bar: print it at 100 % and lay the thing on it before printing the bin.
 - **Filament estimate**: grams per line of the print list and the total in grams and metres, from the solid volume of
   each part (infill makes the real amount somewhat lower).
 - **Print time and cost**: under the filament total, a rough print time (1.6 min per cm³ of solid volume plus 6 min
