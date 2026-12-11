@@ -108,6 +108,20 @@ class ShapeRecord(unittest.TestCase):
             self.assertFalse(catalog.rendered(f"pockets/print-shaped-bin-{rec['id']}-4x1x3.stl", Path(d)))
             self.assertIsNone(catalog.path("pockets/print-shaped-bin-0123456789ab-4x1x3.stl", Path(d), None))
 
+    def test_save_keeps_the_kept_name(self):
+        # a shape kept already answers with its record as kept, not with the name of the new post (which was not written)
+        with tempfile.TemporaryDirectory() as d:
+            catalog.SHAPES = Path(d)
+            rec = catalog.save_shape(wrench(), 8, "wrench")
+            again = catalog.save_shape(wrench(), 8, "spanner")
+            self.assertEqual(again["name"], "wrench")
+            self.assertEqual(catalog.load_shape(rec["id"])["name"], "wrench")
+            # a shape kept without a name gets the first name posted for it, written
+            plain = catalog.save_shape(wrench(), 9)
+            self.assertEqual(plain["name"], "")
+            self.assertEqual(catalog.save_shape(wrench(), 9, "pliers")["name"], "pliers")
+            self.assertEqual(catalog.load_shape(plain["id"])["name"], "pliers")
+
 
 def openscad(args, cwd):
     subprocess.run([OPENSCAD, "--backend", "Manifold", *args], cwd=cwd, check=True, capture_output=True, timeout=600)

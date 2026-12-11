@@ -135,17 +135,27 @@ def pocket_info(shape, w, d, u):
     return {**pocket_bin.plan(l, wd, h, rnd, w, d, u), "w": w, "d": d, "u": u}
 
 
+def _write_shape(f, rec):
+    SHAPES.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(rec))
+    tmp.replace(f)
+
+
 def save_shape(outline, h, name=""):
-    """keep a traced outline for shaped pocket bins (pocket_bin.make_shape) and return its record"""
+    """keep a traced outline for shaped pocket bins (pocket_bin.make_shape) and return its record as kept: a shape kept
+    already keeps its record (a name is only filled in when it had none)"""
     rec = pocket_bin.make_shape(outline, h, name)
     f = SHAPES / f"{rec['id']}.json"
     if f.exists():
-        os.utime(f)
-        return {**json.loads(f.read_text()), "name": rec["name"] or json.loads(f.read_text()).get("name", "")}
-    SHAPES.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec))
-    tmp.replace(f)
+        old = json.loads(f.read_text())
+        if rec["name"] and not old.get("name"):
+            old = {**old, "name": rec["name"]}
+            _write_shape(f, old)
+        else:
+            os.utime(f)
+        return old
+    _write_shape(f, rec)
     old = sorted(SHAPES.glob("*.json"), key=lambda x: x.stat().st_mtime)
     for x in old[:max(0, len(old) - SHAPES_MAX)]:
         x.unlink(missing_ok=True)
