@@ -7,6 +7,10 @@ export type Lang = "en" | "de";
 const DE: Record<string, string> = {
   // batteries tab: a bin for any cell
   "Custom cells": "Eigene Zellen",
+  "SD card": "SD-Karte",
+  "microSD card": "microSD-Karte",
+  'Bit 1/4" × 25 mm': 'Bit 1/4 Zoll × 25 mm',
+  'Bit 1/4" × 50 mm': 'Bit 1/4 Zoll × 50 mm',
   Cell: "Zelle",
   Footprint: "Grundfläche",
   "Round, own size": "Rund, eigene Größe",

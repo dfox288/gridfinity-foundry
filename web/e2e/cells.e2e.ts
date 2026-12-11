@@ -66,3 +66,20 @@ test("custom cells: a saved layout with such a bin finds it again", async ({ pag
   await expect(page.locator(".bom-name", { hasText: "Ø21.7 × 70.4 · 2×1×3" })).toBeVisible();
   await expect(page.locator(".lid-line .bom-name", { hasText: "Hood lid 2×1 · 53.2 mm flat" })).toBeVisible();
 });
+
+test("custom cells: SD cards stand in slots with room to pinch one out, placed under their hood", async ({ page }) => {
+  await openLayout(page);
+  await page.locator(".library .seg button", { hasText: "batteries" }).click();
+  const box = page.getByTestId("custom-cells");
+  await expect(box.getByRole("combobox", { name: "Cell" }).locator("option", { hasText: "SD card" }).first()).toHaveText("SD card");
+  await box.getByRole("combobox", { name: "Cell" }).selectOption("SD");
+  await box.getByRole("combobox", { name: "Footprint" }).selectOption("2x1");
+  await expect(result(page)).toContainText(/^16 cells · hood 21 mm/);
+  await box.getByRole("button", { name: "Place" }).click();
+  await clickAt(page, await toScreen(page, 1, 0.5, 5));
+  await expect.poll(() => state(page, "s.layout.bins.length")).toBe(1);
+  expect(await state(page, "s.layout.bins[0].file")).toBe("batteries/print-cell-bin-24x2.1x32-2x1x3.stl");
+  await expect(page.locator(".bom-name", { hasText: "SD card × 16 · 2×1×3" })).toBeVisible();
+  await box.getByRole("combobox", { name: "Cell" }).selectOption("bit");
+  await expect(result(page)).toContainText(/^\d+ cells · hood 14 mm/);
+});

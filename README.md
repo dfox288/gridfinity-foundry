@@ -42,6 +42,8 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   marks the bins with a lid (a hood with its height), and hood lids of any height are loose parts too.
 - **Batteries**: bins for AA cells (16 or 22), AAA cells (16 or 25) and for coin cells (CR2032/2025/2016, LR44), the cells standing in
   pockets in a solid 3U bin; each is placed with the hood lid that covers its cells.
+- **Cards and bits**: the batteries tab's "Custom cells" also has SD and microSD cards (standing in slots with 3 mm
+  between them, so one can be pinched out) and 1/4" hex bits (25 and 50 mm), each with the hood that covers them.
 - **Bins for your things**: type what you want to store with its size ("bar magnet 65x10x2 x12", "disc magnet d8x3
   x100", words flat, stand, lid, precious; German words too) and get ranked bins the app can make: plain bins (the pose,
   rows, layers, headroom), cell bins with a hood for long or round things, a divided bin for several small things, and

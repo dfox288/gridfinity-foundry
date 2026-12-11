@@ -19,7 +19,7 @@ const HOOD_MIN = 2.0;
 const TOL = 0.002;
 export const UNITS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-export const LIMITS = { diameter: [4.0, 60.0], length: [5.0, 120.0], side: [4.0, 80.0] } as const;
+export const LIMITS = { diameter: [4.0, 60.0], length: [5.0, 120.0], side: [1.0, 80.0] } as const;
 
 // Python's round(v, n) for the values met here (ties are rare and not exact in binary anyway)
 export const pyRound = (v: number, n = 0) => {
@@ -260,8 +260,13 @@ const memo = new Map<string, CellLayoutResult>();
 const packed = new Map<string, [string, Pt[]][]>();
 
 // the best layout of a cell in a w x d bin u units tall (count 0 when none fits); as cell_layout.layout
-export function layout(cell: number[], w: number, d: number, u = 3, fit = FIT, rib = RIB): CellLayoutResult {
+// a block thinner than CARD_SIDE (a card) gets CARD_RIB between its slots, so one can be pinched out (cell_layout.py)
+export const CARD_SIDE = 3.0, CARD_RIB = 3.0;
+export const ribFor = (dims: number[]) => (dims.length === 3 && Math.min(dims[0], dims[1]) < CARD_SIDE ? CARD_RIB : RIB);
+
+export function layout(cell: number[], w: number, d: number, u = 3, fit = FIT, ribIn?: number): CellLayoutResult {
   const dims = cellSpec(cell);
+  const rib = ribIn ?? ribFor(dims);
   const k = `${dims.join("x")}|${w}|${d}|${u}|${fit}|${rib}`;
   const hit = memo.get(k);
   if (hit) return hit;

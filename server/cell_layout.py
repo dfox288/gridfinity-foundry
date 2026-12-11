@@ -28,6 +28,8 @@ from functools import lru_cache
 PITCH = 42.0
 FIT = 0.3            # pocket over the cell: on the diameter (round) or on each side (block)
 RIB = 1.2            # thinnest wall between two pockets
+CARD_SIDE, CARD_RIB = 3.0, 3.0   # a block thinner than CARD_SIDE (a card) gets CARD_RIB between its slots, so one can be
+                                 # pinched out between finger and thumb (2026-12-11)
 EDGE = 4.0           # cell edge in from the bin's outer face
 FOOT_HALF = 18.6     # half width of a whole foot from z 0.8 to 2.6 (37.2)
 HALF_FOOT_HALF = 8.1  # the same for a half foot (16.2)
@@ -50,8 +52,14 @@ PRESETS = {
     "C": (26.2, 50.0),
     "D": (34.2, 61.5),
     "9V": (26.5, 17.5, 48.5),
+    # standing in slots, like the cells (2026-12-11): the inserts people print most after batteries
+    "SD": (24.0, 2.1, 32.0),          # SD card, 24 x 32 x 2.1, standing on its short edge
+    "microSD": (11.0, 1.0, 15.0),     # microSD card, 11 x 15 x 1.0
+    "bit": (7.3, 25.0),               # 1/4" hex bit (6.35 across the flats, 7.3 across the corners), 25 mm long
+    "bit50": (7.3, 50.0),             # the same, 50 mm long
 }
-LIMITS = {"diameter": (4.0, 60.0), "length": (5.0, 120.0), "side": (4.0, 80.0)}
+# side from 1.0 mm (since 2026-12-11; 4.0 before): a microSD card stands in a 1.6 mm slot
+LIMITS = {"diameter": (4.0, 60.0), "length": (5.0, 120.0), "side": (1.0, 80.0)}
 
 
 def lip_top(u):
@@ -283,10 +291,16 @@ def _score(bn, pts, method):
 
 
 @lru_cache(maxsize=256)
-def layout(cell, w, d, u=3, fit=FIT, rib=RIB):
+def rib_for(dims):
+    """the thinnest wall between two pockets for a cell: CARD_RIB for cards, RIB for the rest"""
+    return CARD_RIB if len(dims) == 3 and min(dims[0], dims[1]) < CARD_SIDE else RIB
+
+
+def layout(cell, w, d, u=3, fit=FIT, rib=None):
     """the best layout: {count, method, pockets: [[x, y, floor] or [x, y, floor, rot]], cell_top, hood, rib, chamfer,
     cell: dims, round, w, d, u}; count 0 when no cell fits"""
     dims = cell_spec(cell)
+    rib = rib_for(dims) if rib is None else rib
     w, d, u = float(w), float(d), int(u)
     if not (0.5 <= w <= 6 and 0.5 <= d <= 6 and (2 * w).is_integer() and (2 * d).is_integer()):
         raise ValueError("footprint: 0.5 to 6 cells in half steps")
