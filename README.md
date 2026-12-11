@@ -68,6 +68,8 @@ onto it, and download everything as STL files or as a Bambu Studio project with 
   a template of that printer's settings (see below); the P1S 0.6 mm one is included.
 - **Share links**: "Share" copies a link that holds the whole project (baseplate, drawers, bins, labels, colours) in
   the URL itself; whoever opens it gets the project, without signing in and without anything stored on the server.
+  A traced shape travels in the link too, so a shaped pocket bin opens on any installation of the app (where sign-in
+  is on, making the shape there needs a signed-in visitor).
 - **Presets** for plates and layouts, saved on the server. English and German. Light and dark theme.
 
 ![Baseplate](docs/baseplate.png)
@@ -150,8 +152,13 @@ get the per-plate download, without settings.
   `generator/scad/pocket_bin.scad`, rendered on demand like the cell bins (a GET under `/files/bins/`).
   Shaped pocket bins: the page posts the traced outline to `POST /api/shapes`, the server keeps it as
   `presets/shapes/<id>.json` (the id a hash of the outline and the height) and renders
-  `pockets/print-shaped-bin-<id>-<w>x<d>x<u>.stl`; the proposer's line carries `shape:<id>`. A share link to a layout
-  with a shaped bin works on the installation that keeps the outline.
+  `pockets/print-shaped-bin-<id>-<w>x<d>x<u>.stl`; the proposer's line carries `shape:<id>`. Projects (presets, the
+  draft, share links) carry each outline they use as `shapes: {<id>: {h, n, p}}` (`web/src/lib/shapes.ts`: the kept
+  outline in 0.01 mm steps, as differences); before such a project is shown, the page posts back the outlines the
+  server lacks with their id (`POST /api/shapes {id, outline, h, name}`), and the server takes one only if the id is the
+  hash of its outline and height. Older links without outlines open where the shape is kept; elsewhere the page says
+  which shapes it could not make. Posting a shape is a write (sign-in when `USER_HEADER` is set); over 5000 shapes the
+  least used go, never one a saved layout preset uses, and a bin rendered once is served even without its record.
 - `web/src/lib/cellLayout.ts` is a port of `server/cell_layout.py` for the proposer; `cellLayout.test.ts` checks it
   against the server's answers (`web/scripts/cell_fixtures.py` writes the fixtures).
 - In the browser console, `studio` is the store and `foundryControls` the camera controls.

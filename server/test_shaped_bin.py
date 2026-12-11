@@ -122,6 +122,27 @@ class ShapeRecord(unittest.TestCase):
             self.assertEqual(catalog.save_shape(wrench(), 9, "pliers")["name"], "pliers")
             self.assertEqual(catalog.load_shape(plain["id"])["name"], "pliers")
 
+    def test_restore_from_a_page(self):
+        # what a page sends back from a share link: the kept outline through JSON in a browser (whole numbers as 12,
+        # -0 as 0) must give the same id; anything else is refused
+        rec = pocket_bin.make_shape(wrench(), 8, "wrench")
+        as_js = lambda v: int(v) if float(v).is_integer() else v   # noqa: E731
+        sent = json.loads(json.dumps([[as_js(x), as_js(y)] for x, y in rec["outline"]]))
+        back = pocket_bin.restore_shape(rec["id"], sent, as_js(rec["h"]), "wrench")
+        self.assertEqual(back, {**rec, "outline": [tuple(p) for p in rec["outline"]]})
+        self.assertFalse(any(math.copysign(1, v) < 0 and v == 0 for p in rec["outline"] for v in p))   # no -0.0 kept
+        bad = [list(p) for p in rec["outline"]]
+        bad[3][0] += 0.01
+        for args in ((rec["id"], bad, 8), ("0123456789ab", sent, 8), (rec["id"], sent, 9), ("xyz", sent, 8), (rec["id"], "x", 8)):
+            with self.assertRaises(ValueError):
+                pocket_bin.restore_shape(*args)
+        with tempfile.TemporaryDirectory() as d:
+            catalog.SHAPES = Path(d)
+            got = catalog.save_shape(sent, rec["h"], "wrench", rec["id"])
+            self.assertEqual(got["id"], rec["id"])
+            self.assertEqual(catalog.load_shape(rec["id"])["outline"], [list(p) for p in rec["outline"]])
+            self.assertIsNotNone(catalog.shaped_info(rec["id"], "4", "1", "3"))
+
     def test_eviction_spares_saved_layouts(self):
         with tempfile.TemporaryDirectory() as d:
             catalog.SHAPES = Path(d) / "shapes"

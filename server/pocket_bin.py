@@ -218,7 +218,7 @@ def normalise(outline):
             best = (l * w, q, xs, ys)
     _, q, xs, ys = best
     mx, my = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
-    q = [(round(x - mx, 2), round(y - my, 2)) for x, y in q]
+    q = [(round(x - mx, 2) + 0.0, round(y - my, 2) + 0.0) for x, y in q]   # + 0.0: no -0.0 (JSON from a page writes 0)
     l, w = max(v[0] for v in q) - min(v[0] for v in q), max(v[1] for v in q) - min(v[1] for v in q)
     if l > LIMIT or w < 1:
         raise ValueError("outline: bigger than a 6x6 bin holds")
@@ -234,17 +234,48 @@ def shape_size(q):
     return up(l), up(w)
 
 
-def make_shape(outline, h, name=""):
-    """the record kept for a shaped pocket and its id: {id, name, h, l, w, outline}"""
+def _height(h):
     try:
         h = round(float(h), 1)
     except (TypeError, ValueError):
         raise ValueError("height: a number in mm")
     if not 0.5 <= h <= 120:
         raise ValueError("height: 0.5 to 120 mm")
+    return h
+
+
+def shape_id(q, h):
+    """the id of a kept outline: a hash of its points (floats, 0.01 mm) and its height"""
+    key = json.dumps([[[float(x), float(y)] for x, y in q], float(h)], separators=(",", ":"))
+    return hashlib.sha256(key.encode()).hexdigest()[:12]
+
+
+def make_shape(outline, h, name=""):
+    """the record kept for a shaped pocket and its id: {id, name, h, l, w, outline}"""
+    h = _height(h)
     q = normalise(outline)
-    key = json.dumps([q, h], separators=(",", ":"))
-    sid = hashlib.sha256(key.encode()).hexdigest()[:12]
+    l, w = shape_size(q)
+    return {"id": shape_id(q, h), "name": str(name or "")[:40], "h": h, "l": l, "w": w, "outline": q}
+
+
+def restore_shape(sid, outline, h, name=""):
+    """a kept record brought back from a project or share link (another installation, or one that lost it): the outline
+    as it was kept (normalised already, 0.01 mm), taken as it is when its id matches it; ValueError otherwise"""
+    if not isinstance(sid, str) or not SHAPE_ID.fullmatch(sid):
+        raise ValueError("id: 12 hex digits")
+    h = _height(h)
+    try:
+        q = [(round(float(x), 2) + 0.0, round(float(y), 2) + 0.0) for x, y in outline]
+    except (TypeError, ValueError):
+        raise ValueError("outline: a list of [x, y] in mm")
+    if not 3 <= len(q) <= SHAPE_POINTS or not all(math.isfinite(v) for p in q for v in p):
+        raise ValueError("outline: too detailed or too few points")
+    if shape_id(q, h) != sid:
+        raise ValueError("outline: does not match its id")
+    xs, ys = [p[0] for p in q], [p[1] for p in q]
+    l, w = max(xs) - min(xs), max(ys) - min(ys)
+    if poly_area(q) < 4 or not simple(q) or w > l + 1e-6 or l > LIMIT or w < 1:
+        raise ValueError("outline: not a kept outline")
     l, w = shape_size(q)
     return {"id": sid, "name": str(name or "")[:40], "h": h, "l": l, "w": w, "outline": q}
 

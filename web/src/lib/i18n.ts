@@ -124,6 +124,7 @@ const DE: Record<string, string> = {
   "Copy this link": "Diesen Link kopieren",
   "Opened a shared project": "Geteiltes Projekt geöffnet",
   "This share link is broken": "Dieser Link ist beschädigt",
+  "{n} traced shapes could not be made here": "{n} nachgezeichnete Formen konnten hier nicht erstellt werden",
   // presets
   Preset: "Vorlage",
   Unsaved: "Nicht gespeichert",

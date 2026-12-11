@@ -1,5 +1,5 @@
 """POST /api/shapes through the server (app.py): a write like uploads and presets (with USER_HEADER set it needs the
-sign-in header).
+sign-in header), and a kept record sent back with its id is taken only when the id matches it.
 
 Run: python3 -m unittest discover -s server -p 'test_*.py'   (plain Python, no OpenSCAD needed)
 """
@@ -14,6 +14,7 @@ os.environ.setdefault("GENERATOR_DIR", str(Path(__file__).resolve().parents[1] /
 os.environ["QUIET"] = "1"
 import app          # noqa: E402
 import catalog      # noqa: E402
+import pocket_bin   # noqa: E402
 from test_shaped_bin import wrench   # noqa: E402
 
 
@@ -54,6 +55,17 @@ class ShapesApi(unittest.TestCase):
         status, rec = self.post({"outline": wrench(), "h": 8}, {"X-Auth-Request-User": "reza"})
         self.assertEqual(status, 200)
         self.assertEqual(len(rec["id"]), 12)
+
+    def test_restore_checks_the_id(self):
+        app.USER_HEADER = ""
+        rec = pocket_bin.make_shape(wrench(), 8, "wrench")
+        status, err = self.post({"id": "0123456789ab", "outline": rec["outline"], "h": 8})
+        self.assertEqual(status, 400)
+        self.assertIn("id", err["error"])
+        status, got = self.post({"id": rec["id"], "outline": rec["outline"], "h": 8, "name": "wrench"})
+        self.assertEqual((status, got["id"]), (200, rec["id"]))
+        with urlopen(f"{self.url}/{rec['id']}") as r:
+            self.assertEqual(json.loads(r.read())["outline"], [list(p) for p in rec["outline"]])
 
 
 if __name__ == "__main__":

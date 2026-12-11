@@ -156,11 +156,12 @@ def _write_shape(f, rec):
     tmp.replace(f)
 
 
-def save_shape(outline, h, name=""):
-    """keep a traced outline for shaped pocket bins (pocket_bin.make_shape) and return its record as kept: a shape kept
-    already keeps its record (a name is only filled in when it had none). Over SHAPES_MAX the least used go, but never
-    one a saved layout preset uses."""
-    rec = pocket_bin.make_shape(outline, h, name)
+def save_shape(outline, h, name="", sid=None):
+    """keep a traced outline for shaped pocket bins and return its record as kept. Without sid the outline is a fresh
+    trace (pocket_bin.make_shape); with sid it is a kept record carried in a project or share link, taken as it is if
+    its id matches its content (pocket_bin.restore_shape). A shape kept already keeps its record (a name is only filled
+    in when it had none). Over SHAPES_MAX the least used go, but never one a saved layout preset uses."""
+    rec = pocket_bin.restore_shape(sid, outline, h, name) if sid else pocket_bin.make_shape(outline, h, name)
     f = SHAPES / f"{rec['id']}.json"
     if f.exists():
         old = json.loads(f.read_text())

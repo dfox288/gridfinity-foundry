@@ -3,6 +3,7 @@ import { translate } from "./lib/i18n";
 import { useStore } from "./store";
 import type { Lid } from "./lib/lids";
 import type { CellLayout, CellsCatalog } from "./lib/cells";
+import { rememberShape, restoreShapes, type ShapeServer } from "./lib/shapes";
 
 export type ParamValue = number | boolean | string | number[];
 
@@ -128,9 +129,9 @@ export const api = {
   },
   // a traced outline kept on the server for shaped pocket bins (server/pocket_bin.py make_shape)
   shape: (outline: [number, number][], h: number, name: string) =>
-    fetch("/api/shapes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outline, h, name }) }).then((r) =>
-      json<ShapeRecord>(r),
-    ),
+    fetch("/api/shapes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outline, h, name }) })
+      .then((r) => json<ShapeRecord>(r))
+      .then((rec) => (rememberShape(rec), rec)),
   catalog: () => fetch("/api/catalog").then((r) => json<Catalog>(r)),
   // a battery bin for any cell: how many fit, the hood, the file (rendered when first fetched)
   cells: (cell: string, w: number, d: number, h: number, signal?: AbortSignal) =>
@@ -235,4 +236,23 @@ export function download(blob: Blob, name: string) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// the kept outlines of shaped pocket bins on this server (lib/shapes.ts)
+export const shapeServer: ShapeServer = {
+  get: (id) => fetch(`/api/shapes/${id}`).then((r) => (r.status === 404 ? null : json<ShapeRecord>(r))),
+  put: (id, outline, h, name) =>
+    fetch("/api/shapes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, outline, h, name }) }).then((r) =>
+      json<ShapeRecord>(r),
+    ),
+};
+
+// before a project from a share link, a preset or the draft is shown: the shapes its bins use are brought back on this
+// server from what it carries (a toast says when some could not be)
+export async function ensureShapes(p: { drawers: { layout: { bins: { file: string }[]; parts?: { file: string }[] } }[] }) {
+  const { missing, error } = await restoreShapes(p, shapeServer);
+  if (missing.length) {
+    const { lang, toast } = useStore.getState();
+    toast(`${translate(lang, "{n} traced shapes could not be made here", { n: missing.length })}${error ? `: ${error}` : ""}`, "error");
+  }
 }

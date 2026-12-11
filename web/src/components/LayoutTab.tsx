@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
-import { api, bambuProject, download, fileName, type BinFile, type ParamValue } from "../api";
+import { api, bambuProject, ensureShapes, download, fileName, type BinFile, type ParamValue } from "../api";
 import { grid, PITCH } from "../lib/grid";
 import { usePlate } from "../lib/usePlate";
 import { cost, fmtGrams, fmtMoney, fmtTime, grams, heights, metres, pricePerKg, printMinutes, useVolumes } from "../lib/filament";
@@ -703,8 +703,9 @@ export function LayoutTab() {
           current={layoutPreset}
           dirty={dirty}
           getData={() => project()}
-          onLoad={(name, data) => {
+          onLoad={async (name, data) => {
             const pr = toProject(data);
+            await ensureShapes(pr);
             loadProject(pr);
             set({ layoutPreset: name });
             setSaved(JSON.stringify(pr.drawers.map((d) => d.layout)));

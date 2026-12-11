@@ -11,6 +11,8 @@ keeps presets, builds print zips, and serves the web app.
   POST /api/shapes    {outline, h, name}  keep a traced outline (mm, the thing + its clearance) for shaped pocket bins:
                                        {id, name, h, l, w, outline} (outline turned, long side along x, centred; l, w the
                                        thing's box for the proposer's line); the bins are pockets/print-shaped-bin-<id>-...
+                      {id, outline, h, name}  bring back a kept record (from a project or share link, made on another
+                                       installation): taken as it is if id matches its outline and height, else 400.
                                        A write: with USER_HEADER set it needs sign-in, like uploads and presets
   GET  /api/shapes/<id>                that record
   GET  /api/bins                       the labels, the battery and coin cell bins (system "batteries", ready-made in CELLS_DIR,
@@ -473,7 +475,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(catalog.cells_info(q.get("cell", ""), q.get("w", 0), q.get("d", 0), q.get("h", 3)))
             if path == "/api/shapes" and method == "POST":
                 req = self.body()
-                return self.send_json(catalog.save_shape(req.get("outline") or [], req.get("h"), req.get("name") or ""))
+                return self.send_json(catalog.save_shape(req.get("outline") or [], req.get("h"), req.get("name") or "", req.get("id")))
             if (m := re.fullmatch(r"/api/shapes/([0-9a-f]{12})", path)) and method == "GET":
                 rec = catalog.load_shape(m[1])
                 return self.send_json(rec) if rec else self.send_json({"error": "not found"}, 404)

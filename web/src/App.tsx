@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { api } from "./api";
+import { api, ensureShapes } from "./api";
 import { LayoutTab } from "./components/LayoutTab";
 import { LegalLinks } from "./components/Legal";
 import { PlateTab } from "./components/PlateTab";
@@ -16,7 +16,8 @@ function openShared() {
   const { set, toast } = useStore.getState();
   const tr = (en: string) => translate(useStore.getState().lang, en);
   decodeShare(code)
-    .then((d) => {
+    .then(async (d) => {
+      await ensureShapes(d.project);   // traced shapes made on another installation are made here too
       set({ plate: d.plate, tab: d.tab ?? "layout", platePreset: null, layoutPreset: null, ...(d.printer ? { printer: d.printer } : {}) });
       loadProject(d.project);
       toast(tr("Opened a shared project"));
@@ -45,7 +46,8 @@ export function App() {
       const d = JSON.parse(localStorage.getItem(DRAFT) ?? "null");
       if (d) {
         set({ plate: d.plate ?? {}, tab: d.tab ?? "plate", platePreset: d.platePreset ?? null, layoutPreset: d.layoutPreset ?? null });
-        loadProject(toProject(d.project ?? d.layout));
+        const pr = toProject(d.project ?? d.layout);
+        void ensureShapes(pr).then(() => loadProject(pr));
       }
     } catch {
       /* no draft */
